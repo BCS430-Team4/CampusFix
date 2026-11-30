@@ -21,6 +21,46 @@ public static class DbInitializer
         await SeedDepartmentsAsync(db);
         await SeedLocationsAsync(db);
         await SeedCategoriesAsync(db);
+        await SeedDefaultAdminAsync(services);
+    }
+
+    private static async Task SeedDefaultAdminAsync(IServiceProvider services)
+    {
+        var config      = services.GetRequiredService<IConfiguration>();
+        var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
+
+        var email     = config["Seed:AdminEmail"]    ?? "admin@campusfix.app";
+        var password  = config["Seed:AdminPassword"] ?? "Admin1234!";
+        var firstName = config["Seed:AdminFirstName"] ?? "Campus";
+        var lastName  = config["Seed:AdminLastName"]  ?? "Admin";
+
+        if (await userManager.FindByEmailAsync(email) is not null)
+            return; // already exists — skip
+
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var generalDeptId = await db.Departments
+            .Where(d => d.Name == "General")
+            .Select(d => (int?)d.Id)
+            .FirstOrDefaultAsync();
+
+        var admin = new ApplicationUser
+        {
+            UserName     = email,
+            Email        = email,
+            FirstName    = firstName,
+            LastName     = lastName,
+            DepartmentId = generalDeptId,
+            EmailConfirmed = true,
+        };
+
+        var result = await userManager.CreateAsync(admin, password);
+        if (!result.Succeeded)
+        {
+            var errors = string.Join(", ", result.Errors.Select(e => e.Description));
+            throw new InvalidOperationException($"Failed to seed admin user: {errors}");
+        }
+
+        await userManager.AddToRoleAsync(admin, Roles.Admin);
     }
 
     private static async Task SeedDepartmentsAsync(ApplicationDbContext db)
