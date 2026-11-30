@@ -38,6 +38,31 @@ For every new feature or task, you must adhere to the following workflow:
 
 ---
 
+## Taskfile
+
+The repo uses [Task](https://taskfile.dev) (`Taskfile.yml` at the repo root) as the single entry point for all common operations. **Always prefer `task <name>` over raw commands.**
+
+Key tasks:
+
+| Task | What it does |
+|---|---|
+| `task dev` | Start full stack via Aspire (preferred for dev) |
+| `task build` | Build server + frontend |
+| `task gen` | Export OpenAPI → regenerate Orval client |
+| `task gen:openapi` | Export `openapi.json` from the running server |
+| `task gen:orval` | Regenerate `src/lib/api/generated.ts` |
+| `task db:add -- <Name>` | Add a new EF Core migration |
+| `task db:migrate` | Apply pending migrations |
+| `task db:reset` | Drop + recreate dev database |
+| `task check` | Svelte type-check |
+| `task lint` | ESLint + Prettier |
+| `task docker:up` | Start production stack |
+| `task docker:down` | Stop production stack |
+
+After any backend endpoint change that affects the API surface, always run `task gen` to keep the frontend client in sync.
+
+---
+
 ## Interaction Protocol
 - When asked to create a feature, focus entirely on building out the SvelteKit frontend pages, components, and TypeScript types.
 - If a feature requires backend support, output the frontend code first, then provide a concise note summarizing the API endpoints/database fields needed from the backend developer.
