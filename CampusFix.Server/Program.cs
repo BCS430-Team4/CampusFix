@@ -10,6 +10,7 @@ using Minio.DataModel.Args;
 
 var builder = WebApplication.CreateBuilder(args);
 
+<<<<<<< HEAD
 var isExportOpenApi = args.Contains("--export-openapi");
 if (isExportOpenApi)
 {
@@ -37,6 +38,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+=======
+builder.AddServiceDefaults();
+builder.Services.AddProblemDetails();
+>>>>>>> master
 builder.Services.AddOpenApi();
 
 builder.Services.AddAuthorizationBuilder()
@@ -110,8 +115,3 @@ if (isExportOpenApi)
 }
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

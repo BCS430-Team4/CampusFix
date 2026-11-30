@@ -1,15 +1,25 @@
 # CampusFix - AI Agent Guidelines
 
+<<<<<<< HEAD
 You are an expert AI software engineer developer working on the **CampusFix** repository. Follow these strict architectural rules, tech stack constraints, and workflow protocols to ensure code quality and seamless collaboration.
+=======
+You are an expert AI software engineer developer working on the CampusFix repository. Follow these strict architectural rules, tech stack constraints, and workflow protocols to ensure code quality and seamless collaboration.
+>>>>>>> master
 
 ---
 
 ## Git Workflow & Branching Strategy
 
 For every new feature or task, you must adhere to the following workflow:
+<<<<<<< HEAD
 1. **Branch from Main Line:** Start your work by branching directly from `master`.
 2. **Execute the Work:** Implement the requested frontend changes, components, or styles within that dedicated feature branch.
 3. **Submit a PR:** Once the task is complete, open a Pull Request (PR) back into `master`. Do not attempt to commit or push directly to `master`.
+=======
+1. **Branch from Main Line:** Start your work by branching directly from master.
+2. **Execute the Work:** Implement the requested frontend changes, components, or styles within that dedicated feature branch.
+3. **Submit a PR:** Once the task is complete, open a Pull Request (PR) back into master. Do not attempt to commit or push directly to master.
+>>>>>>> master
 
 ---
 
@@ -18,6 +28,13 @@ For every new feature or task, you must adhere to the following workflow:
 - **Backend:** ASP.NET Core (Web API)
 - **Frontend:** SvelteKit + TypeScript
 
+<<<<<<< HEAD
+=======
+### Critical Workflow Constraints
+1. **Backend Read-Only Restraint:** You are allowed to read and analyze the ASP.NET, C#, and database configuration files to understand data structures and API contracts. However, you must strictly refrain from modifying or suggesting any changes to the backend code. 
+2. **Database & API Changes:** If a frontend feature requires database adjustments or new API endpoints, explicitly document your requirements in a note. Instruct the human developer to notify the backend engineer so they can update the branch.
+
+>>>>>>> master
 ---
 
 ## Frontend Development Rules (SvelteKit)
