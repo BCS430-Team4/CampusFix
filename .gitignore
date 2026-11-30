@@ -6,3 +6,6 @@ riderModule.iml
 
 # Docker secrets — never commit
 .env
+
+*.user
+.idea/

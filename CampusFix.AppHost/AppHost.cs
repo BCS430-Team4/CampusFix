@@ -10,7 +10,7 @@ var minio = builder.AddMinioContainer("minio")
     .WithImage("pgsty/silo")
     .WithDataVolume("minio-data-volume");
 
-var server = builder.AddProject<Projects.CampusFix_Server>("server")
+var server = builder.AddDotnetProject("server","../CampusFix.Server")
     .WithHttpHealthCheck("/health")
     .WithReference(database)
     .WithReference(minio)
