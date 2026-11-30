@@ -5,7 +5,7 @@
   import TicketRow from '$lib/components/TicketRow.svelte';
   import 'leaflet/dist/leaflet.css';
 
-  const tickets = CampusFixAPI.getTickets();
+  let tickets = $state([]);
   let showAll = $state(false);
   let selected = $state('');
   let mapElement;
@@ -40,6 +40,10 @@
     let disposed = false;
     let observer;
     let instance;
+
+    CampusFixAPI.getTickets().then(list => {
+      if (!disposed) tickets = list;
+    });
 
     (async () => {
       try {

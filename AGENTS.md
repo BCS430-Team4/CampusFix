@@ -18,10 +18,6 @@ For every new feature or task, you must adhere to the following workflow:
 - **Backend:** ASP.NET Core (Web API)
 - **Frontend:** SvelteKit + TypeScript
 
-### Critical Workflow Constraints
-1. **Backend Read-Only Restraint:** You are allowed to **read and analyze** the ASP.NET, C#, and database configuration files to understand data structures and API contracts. However, you must **strictly refrain from modifying or suggesting any changes** to the backend code. 
-2. **Database & API Changes:** If a frontend feature requires database adjustments or new API endpoints, explicitly document your requirements in a note. Instruct the human developer to notify the backend engineer so they can update the branch.
-
 ---
 
 ## Frontend Development Rules (SvelteKit)

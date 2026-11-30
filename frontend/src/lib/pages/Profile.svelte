@@ -1,9 +1,14 @@
 <script>
+  import { onMount } from 'svelte';
   import { CampusFixAPI } from '../api.js';
   let { notify } = $props();
-  const tickets = CampusFixAPI.getTickets();
-  const active = tickets.filter(t => ['Open', 'Assigned', 'In progress'].includes(t.status)).length;
-  const resolved = tickets.filter(t => ['Resolved', 'Closed'].includes(t.status)).length;
+  let tickets = $state([]);
+  let active = $derived(tickets.filter(t => ['Open', 'Assigned', 'In progress'].includes(t.status)).length);
+  let resolved = $derived(tickets.filter(t => ['Resolved', 'Closed'].includes(t.status)).length);
+
+  onMount(async () => {
+    tickets = await CampusFixAPI.getTickets();
+  });
 </script>
 
 <div style="display:flex;align-items:center;gap:14px;margin-bottom:22px;">

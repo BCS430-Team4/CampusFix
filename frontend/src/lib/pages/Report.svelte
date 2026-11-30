@@ -10,13 +10,21 @@
   let building = $state('');
   let room = $state('');
   let photoCount = $state(0);
+  let selectedFiles = $state(null);
   let errors = $state({ category: false, title: false });
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     errors = { category: !category, title: !title.trim() };
     if (errors.category || errors.title) return;
-    const ticket = CampusFixAPI.addTicket({ title: title.trim(), description: description.trim(), category, building, room });
+    const ticket = await CampusFixAPI.addTicket({
+      title: title.trim(),
+      description: description.trim(),
+      category,
+      building,
+      room,
+      files: selectedFiles
+    });
     goto('/tickets/' + encodeURIComponent(ticket.id) + '?justSubmitted=1');
   }
 </script>
@@ -51,7 +59,7 @@
     <label class="dropzone" for="report-photos">
       <Icon name="camera" size={24} />
       <span class="secondary-text" style="font-size:13px;">{photoCount ? photoCount + ' photo' + (photoCount > 1 ? 's' : '') + ' selected' : 'Add photos to help the technician'}</span>
-      <input id="report-photos" type="file" accept="image/*" multiple onchange={event => photoCount = event.currentTarget.files.length} />
+      <input id="report-photos" type="file" accept="image/*" multiple onchange={event => { selectedFiles = event.currentTarget.files; photoCount = selectedFiles.length; }} />
     </label>
     <button class="btn-primary" style="margin-top:20px;" type="submit">Submit report</button>
   </form>
