@@ -10,3 +10,6 @@ riderModule.iml
 *.user
 .idea/
 openapi.json
+
+# Internal agent planning notes
+/docs/superpowers/

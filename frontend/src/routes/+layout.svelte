@@ -51,9 +51,25 @@
 </div>
 <div class="toast" class:show={Boolean(message)} role="status">{message}</div>
 
-<<<<<<< HEAD
-=======
-<Button/>
+{#if !studentView}
+	{@render children()}
+{:else}
+	<div class="app student-app">
+		{#if !secondary}
+			<Topbar />
+			<nav class="tabbar" aria-label="Student navigation">
+				{#each tabs as [href, label] (href)}
+					<a
+						class="tab"
+						class:active={page.url.pathname === href}
+						aria-current={page.url.pathname === href ? 'page' : undefined}
+						href={resolve(href)}>{label}</a
+					>
+				{/each}
+			</nav>
+		{/if}
+		{@render children()}
+	</div>
+{/if}
 
-{@render children()}
->>>>>>> master
+<div class="toast" class:show={message !== ''} role="status" aria-live="polite">{message}</div>

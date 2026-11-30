@@ -10,7 +10,6 @@ using Minio.DataModel.Args;
 
 var builder = WebApplication.CreateBuilder(args);
 
-<<<<<<< HEAD
 var isExportOpenApi = args.Contains("--export-openapi");
 if (isExportOpenApi)
 {
@@ -38,10 +37,6 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-=======
-builder.AddServiceDefaults();
-builder.Services.AddProblemDetails();
->>>>>>> master
 builder.Services.AddOpenApi();
 
 builder.Services.AddAuthorizationBuilder()
@@ -85,6 +80,10 @@ app.UseAuthorization();
 if (app.Environment.IsDevelopment() || isExportOpenApi)
 {
     app.MapOpenApi();
+
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
 }
 
 var api = app.MapGroup("/api");
