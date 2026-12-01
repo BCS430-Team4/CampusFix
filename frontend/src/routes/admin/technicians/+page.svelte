@@ -2,10 +2,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
-  import { CampusFixAPI, type Ticket } from '$lib/api';
+  import { CampusFixAPI, type Technician, type TechnicianCandidateDto, type Ticket } from '$lib/api';
 
-  type TechnicianSummary = {
-    name: string;
+  type TechnicianSummary = Technician & {
     assigned: number;
     inProgress: number;
     completed: number;
@@ -13,12 +12,50 @@
     tickets: Ticket[];
   };
 
+  let directory = $state<Technician[]>([]);
   let tickets = $state<Ticket[]>([]);
   let loading = $state(true);
   let error = $state('');
   let search = $state('');
   let sort = $state('name');
-  let expandedName = $state<string | null>(null);
+  let expandedId = $state<string | null>(null);
+  let promotionDialog: HTMLDialogElement;
+  let email = $state('');
+  let candidate = $state<TechnicianCandidateDto | null>(null);
+  let busy = $state(false);
+  let promotionError = $state('');
+  let notice = $state('');
+
+  function openPromotion() {
+    email = '';
+    candidate = null;
+    promotionError = '';
+    notice = '';
+    promotionDialog.showModal();
+  }
+
+  async function submitPromotion(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    promotionError = '';
+    try {
+      if (!candidate) {
+        candidate = await CampusFixAPI.findTechnicianCandidate(email);
+        return;
+      }
+      const technician = await CampusFixAPI.promoteTechnician(candidate.id);
+      directory = [...directory.filter(t => t.id !== technician.id), technician];
+      search = '';
+      notice = technician.name + ' is now a technician. They can log out and back in to open their dashboard.';
+      promotionDialog.close();
+    } catch (cause) {
+      candidate = null;
+      promotionError = cause instanceof Error ? cause.message : 'Unable to complete the request. Please try again.';
+    } finally {
+      busy = false;
+    }
+  }
 
   const completedStatuses = ['Resolved', 'Closed'];
 
@@ -28,13 +65,10 @@
     error = '';
 
     try {
-      const result = await CampusFixAPI.getTickets();
-
-      if (!Array.isArray(result)) {
-        throw new Error('Invalid ticket response');
-      }
-
-      tickets = result;
+      [directory, tickets] = await Promise.all([
+        CampusFixAPI.getTechnicians(),
+        CampusFixAPI.getTickets()
+      ]);
     } catch (err) {
       console.error('Unable to load technicians:', err);
       error = 'Unable to load technician information. Check the backend connection.';
@@ -47,23 +81,23 @@
     void loadTickets();
   });
 
-  // Group existing tickets by their assigned technician.
-  // This is not a complete staff directory.
   let technicians = $derived.by((): TechnicianSummary[] => {
     const groups = new Map<string, Ticket[]>();
 
     for (const ticket of tickets) {
-      const name = ticket.technician?.trim();
+      const id = ticket.technicianId;
 
-      if (!name) continue;
+      if (!id) continue;
 
-      const group = groups.get(name) ?? [];
+      const group = groups.get(id) ?? [];
       group.push(ticket);
-      groups.set(name, group);
+      groups.set(id, group);
     }
 
-    return [...groups.entries()].map(([name, items]) => ({
-      name,
+    return directory.map(({ id, name }) => {
+      const items = groups.get(id) ?? [];
+      return {
+      id, name,
       assigned: items.filter(t =>
         ['Open', 'Assigned'].includes(t.status)
       ).length,
@@ -75,7 +109,8 @@
       ).length,
       total: items.length,
       tickets: items
-    }));
+      };
+    });
   });
 
   let totalTechnicians = $derived(technicians.length);
@@ -96,7 +131,7 @@
 
   let unassignedTickets = $derived(
     tickets.filter(t =>
-      !t.technician?.trim() &&
+      !t.technicianId &&
       !completedStatuses.includes(t.status)
     ).length
   );
@@ -131,8 +166,8 @@
       .join('');
   }
 
-  function toggleDetails(name: string) {
-    expandedName = expandedName === name ? null : name;
+  function toggleDetails(id: string) {
+    expandedId = expandedId === id ? null : id;
   }
 </script>
 
@@ -151,10 +186,29 @@
       </p>
     </div>
 
-    <span class="workspace-label">
-      Administrator workspace
-    </span>
+    <button type="button" class="view-button" disabled={loading} onclick={openPromotion}>Add technician</button>
   </div>
+
+  {#if notice}<p class="notice-box" role="status">{notice}</p>{/if}
+
+  <dialog bind:this={promotionDialog} aria-labelledby="promotion-title" oncancel={(event) => { if (busy) event.preventDefault(); }}>
+    <h2 id="promotion-title">Add technician</h2>
+    <form onsubmit={submitPromotion} aria-busy={busy}>
+      {#if candidate}
+        <p>Give <strong>{candidate.name}</strong>{candidate.name !== candidate.email ? ' (' + candidate.email + ')' : ''} technician access?</p>
+      {:else}
+        <label for="candidate-email">Student’s account email</label>
+        <input id="candidate-email" type="email" required bind:value={email} disabled={busy} />
+      {/if}
+      {#if promotionError}<p role="alert">{promotionError}</p>{/if}
+      <div class="promotion-actions">
+        <button type="button" class="btn-secondary" disabled={busy} onclick={() => promotionDialog.close()}>Cancel</button>
+        <button type="submit" class="btn-primary" disabled={busy}>
+          {busy ? 'Please wait…' : candidate ? 'Confirm promotion' : 'Find account'}
+        </button>
+      </div>
+    </form>
+  </dialog>
 
   {#if loading}
     <div class="empty-state" role="status">
@@ -243,13 +297,8 @@
         </span>
       </div>
 
-      <p class="directory-description secondary-text">
-        Showing technicians associated with campus maintenance
-        tickets. Staff without ticket history are not shown.
-      </p>
-
       <div class="technician-grid">
-        {#each filteredTechnicians as tech (tech.name)}
+        {#each filteredTechnicians as tech (tech.id)}
 
           <article class="technician-card">
 
@@ -293,16 +342,16 @@
               <button
                 type="button"
                 class="view-button"
-                aria-expanded={expandedName === tech.name}
-                onclick={() => toggleDetails(tech.name)}
+                aria-expanded={expandedId === tech.id}
+                onclick={() => toggleDetails(tech.id)}
               >
-                {expandedName === tech.name
+                {expandedId === tech.id
                   ? 'Hide tickets'
                   : 'View tickets'}
               </button>
             </div>
 
-            {#if expandedName === tech.name}
+            {#if expandedId === tech.id}
               <div class="ticket-list">
                 <h4>Assigned ticket history</h4>
 
@@ -322,6 +371,8 @@
                       {ticket.status}
                     </span>
                   </a>
+                {:else}
+                  <p>No tickets assigned.</p>
                 {/each}
               </div>
             {/if}
@@ -331,7 +382,7 @@
         {:else}
           <div class="empty-state">
             {#if technicians.length === 0}
-              No technicians have been assigned to tickets yet.
+              No technician accounts are available.
             {:else}
               No technicians match your search.
             {/if}
@@ -379,14 +430,21 @@
     font-size: 13px;
   }
 
-  .workspace-label {
+  dialog {
+    width: min(24rem, calc(100% - 3rem));
+    box-sizing: border-box;
+    padding: 24px;
     border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 7px 12px;
-    color: var(--secondary);
-    font-size: 11px;
-    white-space: nowrap;
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--ink);
+    overflow-wrap: anywhere;
   }
+  dialog::backdrop { background: rgb(0 30 27 / 45%); }
+  dialog h2 { margin: 0 0 16px; }
+  dialog label { display: block; margin-bottom: 6px; }
+  dialog input { width: 100%; box-sizing: border-box; padding: 10px; font: inherit; }
+  .promotion-actions { display: flex; gap: 10px; margin-top: 20px; }
 
   .technician-stats {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -441,11 +499,6 @@
   .section-heading h2 {
     margin: 0;
     font-size: 20px;
-  }
-
-  .directory-description {
-    font-size: 13px;
-    margin-bottom: 18px;
   }
 
   .technician-grid {

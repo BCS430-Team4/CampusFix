@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { page } from '$app/state';
     import { onMount } from 'svelte';
     import { resolve } from '$app/paths';
-    import { CampusFixAPI, DEMO_TECHNICIAN as technicianName, isOpenUnassigned, type Ticket } from '$lib/api';
+    import { CampusFixAPI, isOpenUnassigned, type Ticket } from '$lib/api';
     import { STATUS_COLOR } from '$lib/shared.js';
 
     const priorityOrder: Record<string, number> = {High: 0, Medium: 1, Low: 2};
@@ -12,7 +13,7 @@
     let available = $derived(tickets.filter(isOpenUnassigned));
 
     let assigned = $derived(
-        tickets.filter(ticket => ticket.technician === technicianName)
+        tickets.filter(ticket => ticket.technicianId === page.data.profile?.id)
     );
 
     let active = $derived(
@@ -30,7 +31,7 @@
     );
 
     let completed = $derived(
-        assigned.filter(ticket => ticket.status === 'Resolved')
+        assigned.filter(ticket => ['Resolved', 'Closed'].includes(ticket.status))
     );
 
     let workQueue = $derived(
@@ -94,7 +95,7 @@
     <div>
       <h1 class="headline">Technician dashboard</h1>
       <p class="secondary-text">
-        Welcome, {technicianName}. Here is your assigned workload.
+        Welcome, {page.data.displayName}. Here is your assigned workload.
       </p>
     </div>
 

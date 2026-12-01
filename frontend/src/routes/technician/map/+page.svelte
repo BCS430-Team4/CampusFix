@@ -1,14 +1,14 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import {
 		CampusFixAPI,
-		DEMO_TECHNICIAN as technicianName,
 		isOpenUnassigned,
 		type Ticket
 	} from '$lib/api';
 	import type { LayerGroup, Map as LeafletMap } from 'leaflet';
-	import { CAMPUS_BUILDINGS, CAMPUS_BOUNDS } from '$lib/campus.js';
+	import { CAMPUS_BUILDINGS, CAMPUS_BOUNDS, CAMPUS_TILE_URL, CAMPUS_TILE_OPTIONS } from '$lib/campus.js';
 	import { STATUS_COLOR } from '$lib/shared.js';
 	import 'leaflet/dist/leaflet.css';
 
@@ -21,6 +21,7 @@
 
 	let tickets = $state<Ticket[]>([]);
 	let viewMode = $state<'mine' | 'all'>('mine');
+	let selectedPinId = $state('');
 	let selectedBuilding = $state('');
 	let loading = $state(true);
 	let error = $state('');
@@ -37,7 +38,7 @@
 
 		if (viewMode === 'mine') {
 			return activeTickets.filter(
-				(ticket) => normalize(ticket.technician) === normalize(technicianName)
+				(ticket) => ticket.technicianId === page.data.profile?.id
 			);
 		}
 
@@ -53,7 +54,7 @@
 	function getUnmappedTickets() {
 		return getVisibleTickets().filter(
 			(ticket) =>
-				!CAMPUS_BUILDINGS.some(
+				!ticket.location && !CAMPUS_BUILDINGS.some(
 					(building) => normalize(building.name) === normalize(ticket.building)
 				)
 		);
@@ -80,7 +81,7 @@
 		markerLayer.clearLayers();
 
 		for (const building of CAMPUS_BUILDINGS) {
-			const count = getBuildingTickets(building.name).length;
+			const count = getBuildingTickets(building.name).filter(ticket => !ticket.location).length;
 
 			if (count === 0) continue;
 
@@ -96,9 +97,34 @@
 				.addTo(markerLayer)
 				.on('click', () => selectBuilding(building.name));
 		}
+
+		const bounds = leaflet.latLngBounds(CAMPUS_BOUNDS);
+		for (const ticket of getVisibleTickets()) {
+			if (!ticket.location) continue;
+			const point: [number, number] = [ticket.location.latitude, ticket.location.longitude];
+			bounds.extend(point);
+			leaflet.marker(point, {
+				title: ticket.id + ' · ' + ticket.title,
+				icon: leaflet.divIcon({
+					className: 'ticket-count-marker',
+					html: '<span>●</span>',
+					iconSize: [32, 32],
+					iconAnchor: [16, 16]
+				})
+			}).addTo(markerLayer).on('click', () => selectPin(ticket));
+		}
+		if (!map.getBounds().contains(bounds)) map.fitBounds(bounds, { padding: [12, 12] });
+	}
+
+	function selectPin(ticket: Ticket) {
+		if (!ticket.location) return;
+		selectedBuilding = '';
+		selectedPinId = ticket.id;
+		map?.panTo([ticket.location.latitude, ticket.location.longitude]);
 	}
 
 	function selectBuilding(buildingName: string) {
+		selectedPinId = '';
 		selectedBuilding = buildingName;
 
 		const building = CAMPUS_BUILDINGS.find(
@@ -112,6 +138,7 @@
 
 	function changeView(mode: 'mine' | 'all') {
 		viewMode = mode;
+		selectedPinId = '';
 		selectedBuilding = '';
 		drawMarkers();
 	}
@@ -123,31 +150,27 @@
 			error = '';
 			const latest = await CampusFixAPI.claimTicket(ticket.id);
 			await loadTickets();
-			if (latest?.technician !== technicianName) error = 'This ticket is no longer available.';
+			if (latest?.technicianId !== page.data.profile?.id) error = 'This ticket is no longer available.';
 		} catch (err) {
 			console.error('Could not claim ticket:', err);
-			error = 'Could not claim this ticket. Please try again.';
+			await loadTickets();
+			error = 'Could not claim this ticket. Check its current assignment.';
 		} finally {
 			busyTicketId = null;
 		}
 	}
 
 	async function unclaimTicket(ticket: Ticket) {
-		if (busyTicketId) return;
+		if (busyTicketId || ticket.status !== 'Assigned' || ticket.technicianId !== page.data.profile?.id) return;
 		try {
 			busyTicketId = ticket.id;
 			error = '';
-			const latest = await CampusFixAPI.getTicket(ticket.id);
-			if (latest?.technician !== technicianName || latest.status !== 'Assigned') {
-				await loadTickets();
-				error = 'This assignment has changed.';
-				return;
-			}
-			await CampusFixAPI.updateTicket(ticket.id, { technician: null, status: 'Open' });
+			await CampusFixAPI.releaseTicket(ticket.id);
 			await loadTickets();
 		} catch (err) {
 			console.error('Could not unclaim ticket:', err);
-			error = 'Could not unclaim this ticket. Please try again.';
+			await loadTickets();
+			error = 'Could not release this ticket. Check its current assignment.';
 		} finally {
 			busyTicketId = null;
 		}
@@ -169,10 +192,7 @@
 					.fitBounds(CAMPUS_BOUNDS);
 
 				leaflet
-					.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-						attribution: '&copy; OpenStreetMap contributors',
-						maxZoom: 19
-					})
+					.tileLayer(CAMPUS_TILE_URL, CAMPUS_TILE_OPTIONS)
 					.addTo(map);
 
 				markerLayer = leaflet.layerGroup().addTo(map);
@@ -197,7 +217,7 @@
 
 {#snippet ticketTitle(ticket: Ticket)}
 	<h3>
-		{#if ticket.technician === technicianName || isOpenUnassigned(ticket)}
+		{#if ticket.technicianId === page.data.profile?.id || isOpenUnassigned(ticket)}
 			<a href={resolve('/technician/tickets/[id]', { id: ticket.id })}>{ticket.title}</a>
 		{:else}
 			{ticket.title}
@@ -210,7 +230,7 @@
 		<div>
 			<p class="eyebrow">Technician workspace</p>
 			<h1>Ticket Map</h1>
-			<p class="intro">View active maintenance tickets by campus building.</p>
+			<p class="intro">Find active maintenance tickets by their reported pin or campus building.</p>
 		</div>
 	</header>
 
@@ -271,23 +291,33 @@
 					</button>
 				{/each}
 			</div>
+			{#if getVisibleTickets().some(ticket => ticket.location)}
+				<h2>Reported pins</h2>
+				<div class="building-list">
+					{#each getVisibleTickets().filter(ticket => ticket.location) as ticket (ticket.id)}
+						<button class="building-row" class:selected={selectedPinId === ticket.id} onclick={() => selectPin(ticket)}>
+							{ticket.id} · {ticket.title}
+						</button>
+					{/each}
+				</div>
+			{/if}
 		</section>
 
 		<section class="ticket-panel">
-			{#if selectedBuilding}
-				{@const buildingTickets = getBuildingTickets(selectedBuilding)}
+			{#if selectedBuilding || selectedPinId}
+				{@const buildingTickets = selectedPinId ? getVisibleTickets().filter(ticket => ticket.id === selectedPinId) : getBuildingTickets(selectedBuilding)}
 				<div class="section-heading">
 					<div>
-						<h2>{selectedBuilding}</h2>
+						<h2>{selectedPinId ? 'Reported pin' : selectedBuilding}</h2>
 						<p>{buildingTickets.length} active ticket(s)</p>
 					</div>
-					<button class="text-button" onclick={() => (selectedBuilding = '')}>
+					<button class="text-button" onclick={() => { selectedBuilding = ''; selectedPinId = ''; }}>
 						Clear selection
 					</button>
 				</div>
 
 				{#if buildingTickets.length === 0}
-					<p class="empty">No active tickets at this building.</p>
+					<p class="empty">No active tickets at this location.</p>
 				{:else}
 					<div class="ticket-list">
 						{#each buildingTickets as ticket (ticket.id)}
@@ -314,6 +344,9 @@
 										· Room {ticket.room}{/if}
 								</p>
 
+								{#if ticket.location}
+									<p class="ticket-meta">Reported pin · {ticket.location.latitude}, {ticket.location.longitude}</p>
+								{/if}
 								{#if ticket.priority}
 									<p class="ticket-meta">Priority: {ticket.priority}</p>
 								{/if}
@@ -330,7 +363,7 @@
 									>
 										{busyTicketId === ticket.id ? 'Claiming…' : 'Claim ticket'}
 									</button>
-								{:else if ticket.technician === technicianName && ticket.status === 'Assigned'}
+								{:else if ticket.technicianId === page.data.profile?.id && ticket.status === 'Assigned'}
 									<button
 										class="action-button secondary"
 										disabled={busyTicketId !== null}
@@ -346,8 +379,8 @@
 			{:else}
 				<div class="section-heading">
 					<div>
-						<h2>Choose a building</h2>
-						<p>Click a map marker or building name to view its tickets.</p>
+						<h2>Choose a location</h2>
+						<p>Select a reported pin or a building to view its tickets.</p>
 					</div>
 				</div>
 			{/if}

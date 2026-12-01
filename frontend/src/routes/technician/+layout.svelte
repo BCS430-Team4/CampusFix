@@ -24,13 +24,13 @@
         <a class="brand headline" href={resolve('/technician')}>CampusFix</a>
 
         <div class="topbar-right">
-            <span class="pill-role">Technician</span>
+            <span class="pill-role">{page.data.role}</span>
             <a
                 class="avatar"
                 href={resolve('/technician/profile')}
                 aria-label="Open technician profile"
             >   
-                JD
+                {page.data.initials}
             </a>
         </div>
     </div>

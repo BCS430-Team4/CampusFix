@@ -25,9 +25,9 @@ export function formatToday() {
 
 export function greeting() {
   const h = new Date().getHours();
-  if (h < 12) return 'Good morning, Aneudys';
-  if (h < 18) return 'Good afternoon, Aneudys';
-  return 'Good evening, Aneudys';
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Good afternoon';
+  return 'Good evening';
 }
 
 

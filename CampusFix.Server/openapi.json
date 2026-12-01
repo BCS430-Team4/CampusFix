@@ -1,12 +1,12 @@
 {
-  "openapi": "3.1.1",
+  "openapi": "3.2.0",
   "info": {
     "title": "CampusFix.Server | v1",
     "version": "1.0.0"
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:62464/"
+      "url": "http://127.0.0.1:49691"
     }
   ],
   "paths": {
@@ -363,6 +363,19 @@
           },
           "404": {
             "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "Logout",
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -790,6 +803,115 @@
         }
       }
     },
+    "/api/users/technicians": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "GetTechnicians",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TechnicianDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/technicians/candidate": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "FindTechnicianCandidate",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechnicianCandidateDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/technicians/{id}": {
+      "put": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "PromoteTechnician",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechnicianDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/users": {
       "get": {
         "tags": [
@@ -855,6 +977,436 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserProfileDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/issues/{id}/claim": {
+      "post": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "ClaimIssue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/issues/{id}/release": {
+      "post": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "ReleaseIssue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/issues/{id}/management": {
+      "patch": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "UpdateIssueManagement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIssueManagementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/issues/{id}/status": {
+      "patch": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "UpdateIssueStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIssueStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/issues/{id}/assignments": {
+      "post": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "CreateIssueAssignment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAssignmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "GetIssueAssignments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssignmentDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/issues/{id}/photos": {
+      "post": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "UploadIssuePhotos",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "files"
+                ],
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "$ref": "#/components/schemas/IFormFileCollection"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IssuePhotoDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/issues/{id}/photos/{photoId}": {
+      "get": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "GetIssuePhotoContent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "DeleteIssuePhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/issues/{id}": {
+      "delete": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "DeleteIssue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "GetIssue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueDetailDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "UpdateIssue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIssueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/issues/campus-map": {
+      "get": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "GetCampusMapReports",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CampusMapReportDto"
+                  }
                 }
               }
             }
@@ -953,129 +1505,6 @@
         }
       }
     },
-    "/api/issues/{id}": {
-      "get": {
-        "tags": [
-          "Issues"
-        ],
-        "operationId": "GetIssue",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IssueDetailDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Issues"
-        ],
-        "operationId": "UpdateIssue",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateIssueRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Issues"
-        ],
-        "operationId": "DeleteIssue",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/issues/{id}/status": {
-      "patch": {
-        "tags": [
-          "Issues"
-        ],
-        "operationId": "UpdateIssueStatus",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateIssueStatusRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/api/issues/{id}/cancel": {
       "post": {
         "tags": [
@@ -1101,12 +1530,44 @@
         }
       }
     },
-    "/api/issues/{id}/photos": {
-      "post": {
+    "/api/issues/campus-map/{id}": {
+      "get": {
         "tags": [
           "Issues"
         ],
-        "operationId": "UploadIssuePhotos",
+        "operationId": "GetCampusReportDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampusReportDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/issues/{id}/upvote": {
+      "put": {
+        "tags": [
+          "Issues"
+        ],
+        "operationId": "SetIssueUpvote",
         "parameters": [
           {
             "name": "id",
@@ -1121,17 +1582,9 @@
         ],
         "requestBody": {
           "content": {
-            "multipart/form-data": {
+            "application/json": {
               "schema": {
-                "required": [
-                  "files"
-                ],
-                "type": "object",
-                "properties": {
-                  "files": {
-                    "$ref": "#/components/schemas/IFormFileCollection"
-                  }
-                }
+                "$ref": "#/components/schemas/SetUpvoteRequest"
               }
             }
           },
@@ -1143,53 +1596,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/IssuePhotoDto"
-                  }
+                  "$ref": "#/components/schemas/UpvoteResponse"
                 }
               }
             }
           }
         }
-      }
-    },
-    "/api/issues/{id}/photos/{photoId}": {
-      "delete": {
-        "tags": [
-          "Issues"
-        ],
-        "operationId": "DeleteIssuePhoto",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "photoId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/issues/{id}/upvote": {
+      },
       "post": {
         "tags": [
           "Issues"
@@ -1331,81 +1744,6 @@
         }
       }
     },
-    "/api/issues/{id}/assignments": {
-      "get": {
-        "tags": [
-          "Issues"
-        ],
-        "operationId": "GetIssueAssignments",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AssignmentDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Issues"
-        ],
-        "operationId": "CreateIssueAssignment",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateAssignmentRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AssignmentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/issues/{id}/status-logs": {
       "get": {
         "tags": [
@@ -1447,6 +1785,21 @@
           "Uploads"
         ],
         "operationId": "UploadPhoto",
+        "parameters": [
+          {
+            "name": "issueId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -1514,10 +1867,7 @@
         "type": "object",
         "properties": {
           "tokenType": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           },
           "accessToken": {
             "type": "string"
@@ -1581,6 +1931,217 @@
           }
         }
       },
+      "CampusMapReportDto": {
+        "required": [
+          "id",
+          "title",
+          "category",
+          "status",
+          "building",
+          "room",
+          "latitude",
+          "longitude",
+          "isMine"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IssueStatus"
+          },
+          "building": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "room": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "isMine": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CampusReportDetailDto": {
+        "required": [
+          "id",
+          "title",
+          "description",
+          "category",
+          "building",
+          "latitude",
+          "longitude",
+          "createdAt",
+          "status",
+          "priority",
+          "upvoteCount",
+          "hasUpvoted",
+          "room",
+          "technician",
+          "asset",
+          "updatedAt",
+          "photos"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "building": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IssueStatus"
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssuePriority"
+              }
+            ]
+          },
+          "upvoteCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hasUpvoted": {
+            "type": "boolean"
+          },
+          "room": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "technician": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "asset": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampusReportPhotoDto"
+            }
+          }
+        }
+      },
+      "CampusReportPhotoDto": {
+        "required": [
+          "id",
+          "url",
+          "fileName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "url": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          }
+        }
+      },
       "CategoryDto": {
         "required": [
           "id",
@@ -1629,7 +2190,8 @@
           "authorName",
           "commentText",
           "isStaffOnly",
-          "createdAt"
+          "createdAt",
+          "authorRole"
         ],
         "type": "object",
         "properties": {
@@ -1664,6 +2226,12 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "authorRole": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1801,6 +2369,24 @@
                 "$ref": "#/components/schemas/IssuePriority"
               }
             ]
+          },
+          "latitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -2009,7 +2595,13 @@
           "photos",
           "comments",
           "assignments",
-          "statusLogs"
+          "statusLogs",
+          "latitude",
+          "longitude",
+          "technicianId",
+          "technicianName",
+          "completedAt",
+          "completionNotes"
         ],
         "type": "object",
         "properties": {
@@ -2132,6 +2724,49 @@
             "items": {
               "$ref": "#/components/schemas/StatusLogDto"
             }
+          },
+          "latitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "technicianId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "technicianName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "completionNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2141,7 +2776,8 @@
           "objectKey",
           "url",
           "contentType",
-          "createdAt"
+          "createdAt",
+          "fileName"
         ],
         "type": "object",
         "properties": {
@@ -2165,6 +2801,12 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2183,7 +2825,8 @@
           "Assigned",
           "InProgress",
           "Resolved",
-          "Closed"
+          "Closed",
+          null
         ]
       },
       "IssueSummaryDto": {
@@ -2207,7 +2850,13 @@
           "commentCount",
           "photoCount",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "latitude",
+          "longitude",
+          "technicianId",
+          "technicianName",
+          "completedAt",
+          "completionNotes"
         ],
         "type": "object",
         "properties": {
@@ -2322,6 +2971,49 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "latitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "technicianId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "technicianName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "completionNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2352,6 +3044,7 @@
           "latitude": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -2360,6 +3053,7 @@
           "longitude": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -2450,6 +3144,17 @@
           }
         }
       },
+      "SetUpvoteRequest": {
+        "required": [
+          "hasUpvoted"
+        ],
+        "type": "object",
+        "properties": {
+          "hasUpvoted": {
+            "type": "boolean"
+          }
+        }
+      },
       "StatusLogDto": {
         "required": [
           "id",
@@ -2493,6 +3198,40 @@
           "changedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "TechnicianCandidateDto": {
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "TechnicianDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -2604,6 +3343,43 @@
           }
         }
       },
+      "UpdateIssueManagementRequest": {
+        "type": "object",
+        "properties": {
+          "technicianId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssuePriority"
+              }
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssueStatus"
+              }
+            ]
+          },
+          "asset": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "UpdateIssueRequest": {
         "required": [
           "title",
@@ -2667,6 +3443,24 @@
                 "$ref": "#/components/schemas/IssuePriority"
               }
             ]
+          },
+          "latitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -2792,7 +3586,8 @@
         "required": [
           "issueId",
           "upvoteCount",
-          "hasUpvoted"
+          "hasUpvoted",
+          "priority"
         ],
         "type": "object",
         "properties": {
@@ -2814,6 +3609,16 @@
           },
           "hasUpvoted": {
             "type": "boolean"
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssuePriority"
+              }
+            ]
           }
         }
       },
@@ -2892,22 +3697,22 @@
       "name": "Auth"
     },
     {
-      "name": "Departments"
-    },
-    {
-      "name": "Locations"
-    },
-    {
       "name": "Categories"
     },
     {
-      "name": "Users"
+      "name": "Departments"
     },
     {
       "name": "Issues"
     },
     {
+      "name": "Locations"
+    },
+    {
       "name": "Uploads"
+    },
+    {
+      "name": "Users"
     }
   ]
 }

@@ -55,7 +55,9 @@ tasks:
 
   gen:openapi:
     desc: "Run the server in export mode to write openapi.json"
-    cmd: dotnet run --project {{.SERVER_PROJECT}} -- --export-openapi
+    cmds:
+      - dotnet run --project {{.SERVER_PROJECT}} -- --export-openapi
+      - node -e "require('node:fs').copyFileSync('CampusFix.Server/openapi.json','openapi.json')"
 
   gen:orval:
     desc: "Regenerate frontend/src/lib/api/generated.ts from openapi.json"

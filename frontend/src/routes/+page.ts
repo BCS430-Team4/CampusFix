@@ -1,13 +1,16 @@
 import { redirect } from '@sveltejs/kit';
 import { browser } from '$app/environment';
 import { resolve } from '$app/paths';
-import { DEMO_DASHBOARDS } from '$lib/demo-access';
+import { DASHBOARDS } from '$lib/demo-access';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async ({ parent }) => {
 	const { role } = await parent();
 	const hash = browser ? window.location.hash : '';
-	if (!role) redirect(307, resolve(hash.startsWith('#/') ? '/login' : '/signup'));
+	if (!role) {
+		if (hash.startsWith('#/')) redirect(307, resolve('/login') + '?next=' + encodeURIComponent('/' + hash));
+		return;
+	}
 
 	if (hash.startsWith('#/')) {
 		const [path, query] = hash.slice(1).split('?');
@@ -37,5 +40,5 @@ export const load: PageLoad = async ({ parent }) => {
 		if (Object.hasOwn(bookmarks, path))
 			redirect(307, resolve(bookmarks[path as keyof typeof bookmarks][role]));
 	}
-	redirect(307, resolve(DEMO_DASHBOARDS[role]));
+	redirect(307, resolve(DASHBOARDS[role]));
 };

@@ -5,8 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 export interface AccessTokenResponse {
-  /** @nullable */
-  tokenType?: string | null;
+  tokenType?: string;
   accessToken: string;
   /** @pattern ^-?(?:0|[1-9]\d*)$ */
   expiresIn: number | string;
@@ -23,6 +22,91 @@ export interface AssignmentDto {
   assignedById: string;
   assignedByName: string;
   assignedAt: string;
+}
+
+export type IssueStatus = typeof IssueStatus[keyof typeof IssueStatus] | null;
+
+
+export const IssueStatus = {
+  Open: 'Open',
+  Assigned: 'Assigned',
+  InProgress: 'InProgress',
+  Resolved: 'Resolved',
+  Closed: 'Closed',
+} as const;
+
+export interface CampusMapReportDto {
+  /** @pattern ^-?(?:0|[1-9]\d*)$ */
+  id: number | string;
+  title: string;
+  category: string;
+  status: IssueStatus;
+  /** @nullable */
+  building: string | null;
+  /** @nullable */
+  room: string | null;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
+     */
+  latitude: number | string | null;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
+     */
+  longitude: number | string | null;
+  isMine: boolean;
+}
+
+export type IssuePriority = typeof IssuePriority[keyof typeof IssuePriority] | null;
+
+
+export const IssuePriority = {
+  Low: 'Low',
+  Medium: 'Medium',
+  High: 'High',
+  Critical: 'Critical',
+} as const;
+
+export interface CampusReportPhotoDto {
+  /** @pattern ^-?(?:0|[1-9]\d*)$ */
+  id: number | string;
+  url: string;
+  fileName: string;
+}
+
+export interface CampusReportDetailDto {
+  /** @pattern ^-?(?:0|[1-9]\d*)$ */
+  id: number | string;
+  title: string;
+  description: string;
+  category: string;
+  /** @nullable */
+  building: string | null;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
+     */
+  latitude: number | string | null;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
+     */
+  longitude: number | string | null;
+  createdAt: string;
+  status: IssueStatus;
+  priority: null | IssuePriority;
+  /** @pattern ^-?(?:0|[1-9]\d*)$ */
+  upvoteCount: number | string;
+  hasUpvoted: boolean;
+  /** @nullable */
+  room: string | null;
+  /** @nullable */
+  technician: string | null;
+  /** @nullable */
+  asset: string | null;
+  updatedAt: string;
+  photos: CampusReportPhotoDto[];
 }
 
 export interface CategoryDto {
@@ -46,6 +130,8 @@ export interface CommentDto {
   commentText: string;
   isStaffOnly: boolean;
   createdAt: string;
+  /** @nullable */
+  authorRole: string | null;
 }
 
 export interface CreateAssignmentRequest {
@@ -71,16 +157,6 @@ export interface CreateDepartmentRequest {
   description: string | null;
 }
 
-export type IssuePriority = typeof IssuePriority[keyof typeof IssuePriority] | null;
-
-
-export const IssuePriority = {
-  Low: 'Low',
-  Medium: 'Medium',
-  High: 'High',
-  Critical: 'Critical',
-} as const;
-
 export interface CreateIssueRequest {
   title: string;
   description: string;
@@ -98,6 +174,16 @@ export interface CreateIssueRequest {
   /** @nullable */
   photoUrl: string | null;
   priority: null | IssuePriority;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
+     */
+  latitude?: number | string | null;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
+     */
+  longitude?: number | string | null;
 }
 
 export interface CreateLocationRequest {
@@ -163,17 +249,6 @@ export interface InfoResponse {
   isEmailConfirmed: boolean;
 }
 
-export type IssueStatus = typeof IssueStatus[keyof typeof IssueStatus];
-
-
-export const IssueStatus = {
-  Open: 'Open',
-  Assigned: 'Assigned',
-  InProgress: 'InProgress',
-  Resolved: 'Resolved',
-  Closed: 'Closed',
-} as const;
-
 export interface IssuePhotoDto {
   /** @pattern ^-?(?:0|[1-9]\d*)$ */
   id: number | string;
@@ -181,6 +256,8 @@ export interface IssuePhotoDto {
   url: string;
   contentType: string;
   createdAt: string;
+  /** @nullable */
+  fileName: string | null;
 }
 
 export interface StatusLogDto {
@@ -229,6 +306,24 @@ export interface IssueDetailDto {
   comments: CommentDto[];
   assignments: AssignmentDto[];
   statusLogs: StatusLogDto[];
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
+     */
+  latitude: number | string | null;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
+     */
+  longitude: number | string | null;
+  /** @nullable */
+  technicianId: string | null;
+  /** @nullable */
+  technicianName: string | null;
+  /** @nullable */
+  completedAt: string | null;
+  /** @nullable */
+  completionNotes: string | null;
 }
 
 export interface IssueSummaryDto {
@@ -265,6 +360,24 @@ export interface IssueSummaryDto {
   photoCount: number | string;
   createdAt: string;
   updatedAt: string;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
+     */
+  latitude: number | string | null;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
+     */
+  longitude: number | string | null;
+  /** @nullable */
+  technicianId: string | null;
+  /** @nullable */
+  technicianName: string | null;
+  /** @nullable */
+  completedAt: string | null;
+  /** @nullable */
+  completionNotes: string | null;
 }
 
 export interface LocationDto {
@@ -272,10 +385,16 @@ export interface LocationDto {
   id: number | string;
   name: string;
   buildingCode: string;
-  /** @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?$ */
-  latitude: number | string;
-  /** @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?$ */
-  longitude: number | string;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?$
+     */
+  latitude: number | string | null;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?$
+     */
+  longitude: number | string | null;
 }
 
 export interface LoginRequest {
@@ -304,6 +423,21 @@ export interface ResetPasswordRequest {
   email: string;
   resetCode: string;
   newPassword: string;
+}
+
+export interface SetUpvoteRequest {
+  hasUpvoted: boolean;
+}
+
+export interface TechnicianCandidateDto {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface TechnicianDto {
+  id: string;
+  name: string;
 }
 
 export interface TwoFactorRequest {
@@ -340,6 +474,15 @@ export interface UpdateDepartmentRequest {
   description: string | null;
 }
 
+export interface UpdateIssueManagementRequest {
+  /** @nullable */
+  technicianId?: string | null;
+  priority?: null | IssuePriority;
+  status?: null | IssueStatus;
+  /** @nullable */
+  asset?: string | null;
+}
+
 export interface UpdateIssueRequest {
   title: string;
   description: string;
@@ -357,6 +500,16 @@ export interface UpdateIssueRequest {
   /** @nullable */
   photoUrl: string | null;
   priority: null | IssuePriority;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
+     */
+  latitude?: number | string | null;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
+     */
+  longitude?: number | string | null;
 }
 
 export interface UpdateIssueStatusRequest {
@@ -406,6 +559,7 @@ export interface UpvoteResponse {
   /** @pattern ^-?(?:0|[1-9]\d*)$ */
   upvoteCount: number | string;
   hasUpvoted: boolean;
+  priority: null | IssuePriority;
 }
 
 export interface UserProfileDto {
@@ -440,8 +594,16 @@ export type MapIdentityApiApiAuthConfirmEmailParams = {
   changedEmail?: string;
 };
 
+export type FindTechnicianCandidateParams = {
+  email: string;
+};
+
 export type GetUsersParams = {
   role?: string;
+};
+
+export type UploadIssuePhotosBody = {
+  files: IFormFileCollection;
 };
 
 export type GetIssuesParams = {
@@ -453,8 +615,9 @@ export type GetIssuesParams = {
   mine?: boolean;
 };
 
-export type UploadIssuePhotosBody = {
-  files: IFormFileCollection;
+export type UploadPhotoParams = {
+  /** @pattern ^-?(?:0|[1-9]\d*)$ */
+  issueId: number | string;
 };
 
 export type UploadPhotoBody = {
@@ -963,6 +1126,46 @@ export const postApiAuthManageInfo = async (infoRequest: InfoRequest, options?: 
 
   const data: postApiAuthManageInfoResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as postApiAuthManageInfoResponse
+}
+
+
+
+export type logoutResponse200 = {
+  data: void
+  status: 200
+}
+
+export type logoutResponseSuccess = (logoutResponse200) & {
+  headers: Headers;
+};
+;
+
+export type logoutResponse = (logoutResponseSuccess)
+
+export const getLogoutUrl = () => {
+
+
+
+
+  return `/api/auth/logout`
+}
+
+export const logout = async ( options?: RequestInit): Promise<logoutResponse> => {
+
+  const res = await fetch(getLogoutUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: logoutResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as logoutResponse
 }
 
 
@@ -1650,6 +1853,157 @@ export const updateMyProfile = async (updateMyProfileRequest: UpdateMyProfileReq
 
 
 
+export type getTechniciansResponse200 = {
+  data: TechnicianDto[]
+  status: 200
+}
+
+export type getTechniciansResponseSuccess = (getTechniciansResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getTechniciansResponse = (getTechniciansResponseSuccess)
+
+export const getGetTechniciansUrl = () => {
+
+
+
+
+  return `/api/users/technicians`
+}
+
+export const getTechnicians = async ( options?: RequestInit): Promise<getTechniciansResponse> => {
+
+  const res = await fetch(getGetTechniciansUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getTechniciansResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getTechniciansResponse
+}
+
+
+
+export type findTechnicianCandidateResponse200 = {
+  data: TechnicianCandidateDto
+  status: 200
+}
+
+export type findTechnicianCandidateResponse404 = {
+  data: void
+  status: 404
+}
+
+export type findTechnicianCandidateResponse409 = {
+  data: string
+  status: 409
+}
+
+export type findTechnicianCandidateResponseSuccess = (findTechnicianCandidateResponse200) & {
+  headers: Headers;
+};
+export type findTechnicianCandidateResponseError = (findTechnicianCandidateResponse404 | findTechnicianCandidateResponse409) & {
+  headers: Headers;
+};
+
+export type findTechnicianCandidateResponse = (findTechnicianCandidateResponseSuccess | findTechnicianCandidateResponseError)
+
+export const getFindTechnicianCandidateUrl = (params: FindTechnicianCandidateParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/users/technicians/candidate?${stringifiedParams}` : `/api/users/technicians/candidate`
+}
+
+export const findTechnicianCandidate = async (params: FindTechnicianCandidateParams, options?: RequestInit): Promise<findTechnicianCandidateResponse> => {
+
+  const res = await fetch(getFindTechnicianCandidateUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: findTechnicianCandidateResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as findTechnicianCandidateResponse
+}
+
+
+
+export type promoteTechnicianResponse200 = {
+  data: TechnicianDto
+  status: 200
+}
+
+export type promoteTechnicianResponse404 = {
+  data: void
+  status: 404
+}
+
+export type promoteTechnicianResponse409 = {
+  data: string
+  status: 409
+}
+
+export type promoteTechnicianResponseSuccess = (promoteTechnicianResponse200) & {
+  headers: Headers;
+};
+export type promoteTechnicianResponseError = (promoteTechnicianResponse404 | promoteTechnicianResponse409) & {
+  headers: Headers;
+};
+
+export type promoteTechnicianResponse = (promoteTechnicianResponseSuccess | promoteTechnicianResponseError)
+
+export const getPromoteTechnicianUrl = (id: string,) => {
+
+
+
+
+  return `/api/users/technicians/${id}`
+}
+
+export const promoteTechnician = async (id: string, options?: RequestInit): Promise<promoteTechnicianResponse> => {
+
+  const res = await fetch(getPromoteTechnicianUrl(id),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: promoteTechnicianResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as promoteTechnicianResponse
+}
+
+
+
 export type getUsersResponse200 = {
   data: UserProfileDto[]
   status: 200
@@ -1734,6 +2088,544 @@ export const updateUserRole = async (id: string,
 
   const data: updateUserRoleResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as updateUserRoleResponse
+}
+
+
+
+export type claimIssueResponse204 = {
+  data: void
+  status: 204
+}
+
+export type claimIssueResponse409 = {
+  data: void
+  status: 409
+}
+
+export type claimIssueResponseSuccess = (claimIssueResponse204) & {
+  headers: Headers;
+};
+export type claimIssueResponseError = (claimIssueResponse409) & {
+  headers: Headers;
+};
+
+export type claimIssueResponse = (claimIssueResponseSuccess | claimIssueResponseError)
+
+export const getClaimIssueUrl = (id: number,) => {
+
+
+
+
+  return `/api/issues/${id}/claim`
+}
+
+export const claimIssue = async (id: number, options?: RequestInit): Promise<claimIssueResponse> => {
+
+  const res = await fetch(getClaimIssueUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: claimIssueResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as claimIssueResponse
+}
+
+
+
+export type releaseIssueResponse204 = {
+  data: void
+  status: 204
+}
+
+export type releaseIssueResponseSuccess = (releaseIssueResponse204) & {
+  headers: Headers;
+};
+;
+
+export type releaseIssueResponse = (releaseIssueResponseSuccess)
+
+export const getReleaseIssueUrl = (id: number,) => {
+
+
+
+
+  return `/api/issues/${id}/release`
+}
+
+export const releaseIssue = async (id: number, options?: RequestInit): Promise<releaseIssueResponse> => {
+
+  const res = await fetch(getReleaseIssueUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: releaseIssueResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as releaseIssueResponse
+}
+
+
+
+export type updateIssueManagementResponse204 = {
+  data: void
+  status: 204
+}
+
+export type updateIssueManagementResponseSuccess = (updateIssueManagementResponse204) & {
+  headers: Headers;
+};
+;
+
+export type updateIssueManagementResponse = (updateIssueManagementResponseSuccess)
+
+export const getUpdateIssueManagementUrl = (id: number,) => {
+
+
+
+
+  return `/api/issues/${id}/management`
+}
+
+export const updateIssueManagement = async (id: number,
+    updateIssueManagementRequest: UpdateIssueManagementRequest, options?: RequestInit): Promise<updateIssueManagementResponse> => {
+
+  const res = await fetch(getUpdateIssueManagementUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateIssueManagementRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateIssueManagementResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as updateIssueManagementResponse
+}
+
+
+
+export type updateIssueStatusResponse204 = {
+  data: void
+  status: 204
+}
+
+export type updateIssueStatusResponseSuccess = (updateIssueStatusResponse204) & {
+  headers: Headers;
+};
+;
+
+export type updateIssueStatusResponse = (updateIssueStatusResponseSuccess)
+
+export const getUpdateIssueStatusUrl = (id: number,) => {
+
+
+
+
+  return `/api/issues/${id}/status`
+}
+
+export const updateIssueStatus = async (id: number,
+    updateIssueStatusRequest: UpdateIssueStatusRequest, options?: RequestInit): Promise<updateIssueStatusResponse> => {
+
+  const res = await fetch(getUpdateIssueStatusUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateIssueStatusRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateIssueStatusResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as updateIssueStatusResponse
+}
+
+
+
+export type createIssueAssignmentResponse201 = {
+  data: AssignmentDto
+  status: 201
+}
+
+export type createIssueAssignmentResponseSuccess = (createIssueAssignmentResponse201) & {
+  headers: Headers;
+};
+;
+
+export type createIssueAssignmentResponse = (createIssueAssignmentResponseSuccess)
+
+export const getCreateIssueAssignmentUrl = (id: number,) => {
+
+
+
+
+  return `/api/issues/${id}/assignments`
+}
+
+export const createIssueAssignment = async (id: number,
+    createAssignmentRequest: CreateAssignmentRequest, options?: RequestInit): Promise<createIssueAssignmentResponse> => {
+
+  const res = await fetch(getCreateIssueAssignmentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createAssignmentRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createIssueAssignmentResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as createIssueAssignmentResponse
+}
+
+
+
+export type getIssueAssignmentsResponse200 = {
+  data: AssignmentDto[]
+  status: 200
+}
+
+export type getIssueAssignmentsResponseSuccess = (getIssueAssignmentsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getIssueAssignmentsResponse = (getIssueAssignmentsResponseSuccess)
+
+export const getGetIssueAssignmentsUrl = (id: number,) => {
+
+
+
+
+  return `/api/issues/${id}/assignments`
+}
+
+export const getIssueAssignments = async (id: number, options?: RequestInit): Promise<getIssueAssignmentsResponse> => {
+
+  const res = await fetch(getGetIssueAssignmentsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getIssueAssignmentsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getIssueAssignmentsResponse
+}
+
+
+
+export type uploadIssuePhotosResponse200 = {
+  data: IssuePhotoDto[]
+  status: 200
+}
+
+export type uploadIssuePhotosResponseSuccess = (uploadIssuePhotosResponse200) & {
+  headers: Headers;
+};
+;
+
+export type uploadIssuePhotosResponse = (uploadIssuePhotosResponseSuccess)
+
+export const getUploadIssuePhotosUrl = (id: number,) => {
+
+
+
+
+  return `/api/issues/${id}/photos`
+}
+
+export const uploadIssuePhotos = async (id: number,
+    uploadIssuePhotosBody: UploadIssuePhotosBody, options?: RequestInit): Promise<uploadIssuePhotosResponse> => {
+    const formData = new FormData();
+uploadIssuePhotosBody.files.forEach(value => formData.append(`files`, value));
+
+  const res = await fetch(getUploadIssuePhotosUrl(id),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: uploadIssuePhotosResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as uploadIssuePhotosResponse
+}
+
+
+
+export type getIssuePhotoContentResponse200 = {
+  data: void
+  status: 200
+}
+
+export type getIssuePhotoContentResponseSuccess = (getIssuePhotoContentResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getIssuePhotoContentResponse = (getIssuePhotoContentResponseSuccess)
+
+export const getGetIssuePhotoContentUrl = (id: number,
+    photoId: number,) => {
+
+
+
+
+  return `/api/issues/${id}/photos/${photoId}`
+}
+
+export const getIssuePhotoContent = async (id: number,
+    photoId: number, options?: RequestInit): Promise<getIssuePhotoContentResponse> => {
+
+  const res = await fetch(getGetIssuePhotoContentUrl(id,photoId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getIssuePhotoContentResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as getIssuePhotoContentResponse
+}
+
+
+
+export type deleteIssuePhotoResponse200 = {
+  data: void
+  status: 200
+}
+
+export type deleteIssuePhotoResponseSuccess = (deleteIssuePhotoResponse200) & {
+  headers: Headers;
+};
+;
+
+export type deleteIssuePhotoResponse = (deleteIssuePhotoResponseSuccess)
+
+export const getDeleteIssuePhotoUrl = (id: number,
+    photoId: number,) => {
+
+
+
+
+  return `/api/issues/${id}/photos/${photoId}`
+}
+
+export const deleteIssuePhoto = async (id: number,
+    photoId: number, options?: RequestInit): Promise<deleteIssuePhotoResponse> => {
+
+  const res = await fetch(getDeleteIssuePhotoUrl(id,photoId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteIssuePhotoResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as deleteIssuePhotoResponse
+}
+
+
+
+export type deleteIssueResponse200 = {
+  data: void
+  status: 200
+}
+
+export type deleteIssueResponseSuccess = (deleteIssueResponse200) & {
+  headers: Headers;
+};
+;
+
+export type deleteIssueResponse = (deleteIssueResponseSuccess)
+
+export const getDeleteIssueUrl = (id: number,) => {
+
+
+
+
+  return `/api/issues/${id}`
+}
+
+export const deleteIssue = async (id: number, options?: RequestInit): Promise<deleteIssueResponse> => {
+
+  const res = await fetch(getDeleteIssueUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteIssueResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as deleteIssueResponse
+}
+
+
+
+export type getIssueResponse200 = {
+  data: IssueDetailDto
+  status: 200
+}
+
+export type getIssueResponseSuccess = (getIssueResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getIssueResponse = (getIssueResponseSuccess)
+
+export const getGetIssueUrl = (id: number,) => {
+
+
+
+
+  return `/api/issues/${id}`
+}
+
+export const getIssue = async (id: number, options?: RequestInit): Promise<getIssueResponse> => {
+
+  const res = await fetch(getGetIssueUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getIssueResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getIssueResponse
+}
+
+
+
+export type updateIssueResponse200 = {
+  data: void
+  status: 200
+}
+
+export type updateIssueResponseSuccess = (updateIssueResponse200) & {
+  headers: Headers;
+};
+;
+
+export type updateIssueResponse = (updateIssueResponseSuccess)
+
+export const getUpdateIssueUrl = (id: number,) => {
+
+
+
+
+  return `/api/issues/${id}`
+}
+
+export const updateIssue = async (id: number,
+    updateIssueRequest: UpdateIssueRequest, options?: RequestInit): Promise<updateIssueResponse> => {
+
+  const res = await fetch(getUpdateIssueUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateIssueRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateIssueResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as updateIssueResponse
+}
+
+
+
+export type getCampusMapReportsResponse200 = {
+  data: CampusMapReportDto[]
+  status: 200
+}
+
+export type getCampusMapReportsResponseSuccess = (getCampusMapReportsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getCampusMapReportsResponse = (getCampusMapReportsResponseSuccess)
+
+export const getGetCampusMapReportsUrl = () => {
+
+
+
+
+  return `/api/issues/campus-map`
+}
+
+export const getCampusMapReports = async ( options?: RequestInit): Promise<getCampusMapReportsResponse> => {
+
+  const res = await fetch(getGetCampusMapReportsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getCampusMapReportsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getCampusMapReportsResponse
 }
 
 
@@ -1825,168 +2717,6 @@ export const createIssue = async (createIssueRequest: CreateIssueRequest, option
 
 
 
-export type getIssueResponse200 = {
-  data: IssueDetailDto
-  status: 200
-}
-
-export type getIssueResponseSuccess = (getIssueResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getIssueResponse = (getIssueResponseSuccess)
-
-export const getGetIssueUrl = (id: number,) => {
-
-
-
-
-  return `/api/issues/${id}`
-}
-
-export const getIssue = async (id: number, options?: RequestInit): Promise<getIssueResponse> => {
-
-  const res = await fetch(getGetIssueUrl(id),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getIssueResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as getIssueResponse
-}
-
-
-
-export type updateIssueResponse200 = {
-  data: void
-  status: 200
-}
-
-export type updateIssueResponseSuccess = (updateIssueResponse200) & {
-  headers: Headers;
-};
-;
-
-export type updateIssueResponse = (updateIssueResponseSuccess)
-
-export const getUpdateIssueUrl = (id: number,) => {
-
-
-
-
-  return `/api/issues/${id}`
-}
-
-export const updateIssue = async (id: number,
-    updateIssueRequest: UpdateIssueRequest, options?: RequestInit): Promise<updateIssueResponse> => {
-
-  const res = await fetch(getUpdateIssueUrl(id),
-  {
-    ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateIssueRequest)
-  }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: updateIssueResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as updateIssueResponse
-}
-
-
-
-export type deleteIssueResponse200 = {
-  data: void
-  status: 200
-}
-
-export type deleteIssueResponseSuccess = (deleteIssueResponse200) & {
-  headers: Headers;
-};
-;
-
-export type deleteIssueResponse = (deleteIssueResponseSuccess)
-
-export const getDeleteIssueUrl = (id: number,) => {
-
-
-
-
-  return `/api/issues/${id}`
-}
-
-export const deleteIssue = async (id: number, options?: RequestInit): Promise<deleteIssueResponse> => {
-
-  const res = await fetch(getDeleteIssueUrl(id),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: deleteIssueResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as deleteIssueResponse
-}
-
-
-
-export type updateIssueStatusResponse200 = {
-  data: void
-  status: 200
-}
-
-export type updateIssueStatusResponseSuccess = (updateIssueStatusResponse200) & {
-  headers: Headers;
-};
-;
-
-export type updateIssueStatusResponse = (updateIssueStatusResponseSuccess)
-
-export const getUpdateIssueStatusUrl = (id: number,) => {
-
-
-
-
-  return `/api/issues/${id}/status`
-}
-
-export const updateIssueStatus = async (id: number,
-    updateIssueStatusRequest: UpdateIssueStatusRequest, options?: RequestInit): Promise<updateIssueStatusResponse> => {
-
-  const res = await fetch(getUpdateIssueStatusUrl(id),
-  {
-    ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateIssueStatusRequest)
-  }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: updateIssueStatusResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as updateIssueStatusResponse
-}
-
-
-
 export type cancelIssueResponse200 = {
   data: void
   status: 200
@@ -2027,77 +2757,32 @@ export const cancelIssue = async (id: number, options?: RequestInit): Promise<ca
 
 
 
-export type uploadIssuePhotosResponse200 = {
-  data: IssuePhotoDto[]
+export type getCampusReportDetailResponse200 = {
+  data: CampusReportDetailDto
   status: 200
 }
 
-export type uploadIssuePhotosResponseSuccess = (uploadIssuePhotosResponse200) & {
+export type getCampusReportDetailResponseSuccess = (getCampusReportDetailResponse200) & {
   headers: Headers;
 };
 ;
 
-export type uploadIssuePhotosResponse = (uploadIssuePhotosResponseSuccess)
+export type getCampusReportDetailResponse = (getCampusReportDetailResponseSuccess)
 
-export const getUploadIssuePhotosUrl = (id: number,) => {
-
-
+export const getGetCampusReportDetailUrl = (id: number,) => {
 
 
-  return `/api/issues/${id}/photos`
+
+
+  return `/api/issues/campus-map/${id}`
 }
 
-export const uploadIssuePhotos = async (id: number,
-    uploadIssuePhotosBody: UploadIssuePhotosBody, options?: RequestInit): Promise<uploadIssuePhotosResponse> => {
-    const formData = new FormData();
-uploadIssuePhotosBody.files.forEach(value => formData.append(`files`, value));
+export const getCampusReportDetail = async (id: number, options?: RequestInit): Promise<getCampusReportDetailResponse> => {
 
-  const res = await fetch(getUploadIssuePhotosUrl(id),
+  const res = await fetch(getGetCampusReportDetailUrl(id),
   {
     ...options,
-    method: 'POST'
-    ,
-    body: formData
-  }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: uploadIssuePhotosResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as uploadIssuePhotosResponse
-}
-
-
-
-export type deleteIssuePhotoResponse200 = {
-  data: void
-  status: 200
-}
-
-export type deleteIssuePhotoResponseSuccess = (deleteIssuePhotoResponse200) & {
-  headers: Headers;
-};
-;
-
-export type deleteIssuePhotoResponse = (deleteIssuePhotoResponseSuccess)
-
-export const getDeleteIssuePhotoUrl = (id: number,
-    photoId: number,) => {
-
-
-
-
-  return `/api/issues/${id}/photos/${photoId}`
-}
-
-export const deleteIssuePhoto = async (id: number,
-    photoId: number, options?: RequestInit): Promise<deleteIssuePhotoResponse> => {
-
-  const res = await fetch(getDeleteIssuePhotoUrl(id,photoId),
-  {
-    ...options,
-    method: 'DELETE'
+    method: 'GET'
 
 
   }
@@ -2106,8 +2791,49 @@ export const deleteIssuePhoto = async (id: number,
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: deleteIssuePhotoResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as deleteIssuePhotoResponse
+  const data: getCampusReportDetailResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getCampusReportDetailResponse
+}
+
+
+
+export type setIssueUpvoteResponse200 = {
+  data: UpvoteResponse
+  status: 200
+}
+
+export type setIssueUpvoteResponseSuccess = (setIssueUpvoteResponse200) & {
+  headers: Headers;
+};
+;
+
+export type setIssueUpvoteResponse = (setIssueUpvoteResponseSuccess)
+
+export const getSetIssueUpvoteUrl = (id: number,) => {
+
+
+
+
+  return `/api/issues/${id}/upvote`
+}
+
+export const setIssueUpvote = async (id: number,
+    setUpvoteRequest: SetUpvoteRequest, options?: RequestInit): Promise<setIssueUpvoteResponse> => {
+
+  const res = await fetch(getSetIssueUpvoteUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setUpvoteRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setIssueUpvoteResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as setIssueUpvoteResponse
 }
 
 
@@ -2275,87 +3001,6 @@ export const deleteIssueComment = async (id: number,
 
 
 
-export type getIssueAssignmentsResponse200 = {
-  data: AssignmentDto[]
-  status: 200
-}
-
-export type getIssueAssignmentsResponseSuccess = (getIssueAssignmentsResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getIssueAssignmentsResponse = (getIssueAssignmentsResponseSuccess)
-
-export const getGetIssueAssignmentsUrl = (id: number,) => {
-
-
-
-
-  return `/api/issues/${id}/assignments`
-}
-
-export const getIssueAssignments = async (id: number, options?: RequestInit): Promise<getIssueAssignmentsResponse> => {
-
-  const res = await fetch(getGetIssueAssignmentsUrl(id),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getIssueAssignmentsResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as getIssueAssignmentsResponse
-}
-
-
-
-export type createIssueAssignmentResponse201 = {
-  data: AssignmentDto
-  status: 201
-}
-
-export type createIssueAssignmentResponseSuccess = (createIssueAssignmentResponse201) & {
-  headers: Headers;
-};
-;
-
-export type createIssueAssignmentResponse = (createIssueAssignmentResponseSuccess)
-
-export const getCreateIssueAssignmentUrl = (id: number,) => {
-
-
-
-
-  return `/api/issues/${id}/assignments`
-}
-
-export const createIssueAssignment = async (id: number,
-    createAssignmentRequest: CreateAssignmentRequest, options?: RequestInit): Promise<createIssueAssignmentResponse> => {
-
-  const res = await fetch(getCreateIssueAssignmentUrl(id),
-  {
-    ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createAssignmentRequest)
-  }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: createIssueAssignmentResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as createIssueAssignmentResponse
-}
-
-
-
 export type getIssueStatusLogsResponse200 = {
   data: StatusLogDto[]
   status: 200
@@ -2408,19 +3053,27 @@ export type uploadPhotoResponseSuccess = (uploadPhotoResponse200) & {
 
 export type uploadPhotoResponse = (uploadPhotoResponseSuccess)
 
-export const getUploadPhotoUrl = () => {
+export const getUploadPhotoUrl = (params: UploadPhotoParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/uploads`
+  return stringifiedParams.length > 0 ? `/api/uploads?${stringifiedParams}` : `/api/uploads`
 }
 
-export const uploadPhoto = async (uploadPhotoBody: UploadPhotoBody, options?: RequestInit): Promise<uploadPhotoResponse> => {
+export const uploadPhoto = async (uploadPhotoBody: UploadPhotoBody,
+    params: UploadPhotoParams, options?: RequestInit): Promise<uploadPhotoResponse> => {
     const formData = new FormData();
 formData.append(`file`, uploadPhotoBody.file);
 
-  const res = await fetch(getUploadPhotoUrl(),
+  const res = await fetch(getUploadPhotoUrl(params),
   {
     ...options,
     method: 'POST'

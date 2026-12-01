@@ -30,7 +30,6 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.Entity<Location>(entity =>
         {
             entity.HasIndex(l => l.Name).IsUnique();
-            entity.Property(l => l.Name).HasMaxLength(150);
             entity.Property(l => l.BuildingCode).HasMaxLength(20);
             entity.Property(l => l.Latitude).HasPrecision(9, 6);
             entity.Property(l => l.Longitude).HasPrecision(9, 6);
@@ -39,7 +38,6 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.Entity<Category>(entity =>
         {
             entity.HasIndex(c => c.Name).IsUnique();
-            entity.Property(c => c.Name).HasMaxLength(150);
 
             entity.HasOne(c => c.DefaultDepartment)
                 .WithMany(d => d.Categories)
@@ -60,10 +58,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
         builder.Entity<Issue>(entity =>
         {
-            entity.Property(i => i.Title).HasMaxLength(250);
             entity.Property(i => i.PhotoUrl).HasMaxLength(500);
-            entity.Property(i => i.SpecificLocationDetails).HasMaxLength(250);
-            entity.Property(i => i.Asset).HasMaxLength(200);
             entity.Property(i => i.Status).HasConversion<string>().HasMaxLength(30);
             entity.Property(i => i.Priority).HasConversion<string>().HasMaxLength(30);
 
@@ -71,6 +66,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .WithMany(u => u.ReportedIssues)
                 .HasForeignKey(i => i.ReporterId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(i => i.CurrentTechnician)
+                .WithMany()
+                .HasForeignKey(i => i.CurrentTechnicianId)
+                .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasOne(i => i.Category)
                 .WithMany(c => c.Issues)

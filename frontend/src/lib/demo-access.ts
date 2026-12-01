@@ -1,26 +1,47 @@
-// Temporary navigation only: no authentication, permissions, or credential storage.
-// Replace this demo flow with the backend's authenticated role through $lib/api.ts.
-export const DEMO_ROLES = ['Student', 'Technician', 'Admin'] as const;
-export type DemoRole = (typeof DEMO_ROLES)[number];
+import type { UserProfileDto } from './api/generated';
 
-export const DEMO_DASHBOARDS = {
+export const DASHBOARDS = {
 	Student: '/student',
 	Technician: '/technician',
 	Admin: '/admin'
-} as const satisfies Record<DemoRole, string>;
+} as const;
+export type WorkspaceRole = keyof typeof DASHBOARDS;
+// Compatibility with the shared App.PageData declaration.
+export type DemoRole = WorkspaceRole;
 
-export function workspaceRole(routeId: string | null): DemoRole | null {
+export function sessionIdentity(profile: UserProfileDto | null) {
+	if (!profile) return { profile, role: null, displayName: '', initials: '' };
+	const role: WorkspaceRole = profile.roles.includes('Admin') ? 'Admin'
+		: profile.roles.includes('Technician') ? 'Technician' : 'Student';
+	const fullName = [profile.firstName?.trim(), profile.lastName?.trim()].filter(Boolean).join(' ');
+	const displayName = profile.displayName?.trim() || fullName || profile.email || role;
+	const initials = displayName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+	return { profile, role, displayName, initials };
+}
+
+export function workspaceRole(routeId: string | null): WorkspaceRole | null {
 	if (!routeId || ['/', '/login', '/signup', '/request-access'].includes(routeId)) return null;
 	const section = routeId.split('/')[1];
 	if (section === 'admin') return 'Admin';
 	if (section === 'technician') return 'Technician';
-	// Student pages use top-level routes such as /map, /report and /tickets/[id].
 	return 'Student';
 }
 
-export function demoRedirect(routeId: string | null, role: DemoRole | null) {
+export function workspaceRedirect(routeId: string | null, role: WorkspaceRole | null) {
 	const required = workspaceRole(routeId);
-	if (required && required !== role) return role ? DEMO_DASHBOARDS[role] : '/login';
-	if (role && (routeId === '/login' || routeId === '/signup')) return DEMO_DASHBOARDS[role];
+	if (required && required !== role) return role ? DASHBOARDS[role] : '/login';
+	if (role && (routeId === '/login' || routeId === '/signup')) return DASHBOARDS[role];
 	return null;
+}
+
+export function nextWorkspace(next: string | null, origin: string) {
+	if (!next?.startsWith('/')) return null;
+	try {
+		const target = new URL(next, origin);
+		if (target.origin !== origin || target.pathname.startsWith('//')) return null;
+		if (!workspaceRole(target.pathname) && !(target.pathname === '/' && target.hash.startsWith('#/'))) return null;
+		return target.pathname + target.search + target.hash;
+	} catch {
+		return null;
+	}
 }

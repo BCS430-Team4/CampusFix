@@ -75,21 +75,24 @@ if (!isExportOpenApi)
 // Configure the HTTP request pipeline.
 app.UseExceptionHandler();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment() || isExportOpenApi)
-{
     app.MapOpenApi();
-
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await db.Database.MigrateAsync();
-}
 
 var api = app.MapGroup("/api");
 
 // Identity endpoints: /api/auth/register, /api/auth/login, /api/auth/refresh, etc.
-api.MapGroup("/auth").WithTags("Auth").MapIdentityApi<ApplicationUser>();
+var auth = api.MapGroup("/auth").WithTags("Auth");
+auth.MapIdentityApi<ApplicationUser>();
+auth.MapPost("/logout", async (SignInManager<ApplicationUser> signInManager) =>
+{
+    await signInManager.SignOutAsync();
+    return Results.NoContent();
+})
+    .RequireAuthorization()
+    .WithName("Logout");
 
 api.MapReferenceEndpoints()
    .MapUserEndpoints()
@@ -99,6 +102,8 @@ api.MapReferenceEndpoints()
 app.MapDefaultEndpoints();
 
 app.UseFileServer();
+app.MapFallback("/api/{**path}", () => Results.NotFound()).ExcludeFromDescription();
+app.MapFallbackToFile("index.html");
 
 if (isExportOpenApi)
 {

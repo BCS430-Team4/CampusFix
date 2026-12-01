@@ -2,7 +2,7 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 var database = builder
     .AddPostgres("postgres-server")
-    .WithDataVolume("postgres")
+    .WithDataVolume(builder.Configuration["Postgres:Volume"] ?? "campusfix-postgres-data")
     .WithPgAdmin()
     .AddDatabase("campusfix-dev");
 
@@ -16,12 +16,7 @@ var server = builder.AddDotnetProject("server","../CampusFix.Server")
     .WithReference(minio)
     .WaitFor(database)
     .WaitFor(minio)
-    .WithExternalHttpEndpoints()
-    // Default admin account seeded on first run — override in appsettings or .env for prod
-    .WithEnvironment("Seed__AdminEmail",     "admin@campusfix.app")
-    .WithEnvironment("Seed__AdminPassword",  "Admin1234!")
-    .WithEnvironment("Seed__AdminFirstName", "Campus")
-    .WithEnvironment("Seed__AdminLastName",  "Admin");
+    .WithExternalHttpEndpoints();
 
 var frontend = builder.AddViteApp("frontend", "../frontend")
     .WithReference(server)

@@ -20,7 +20,7 @@
   let pending = $derived(
     tickets.filter(ticket =>
       ticket.status === 'Open' || 
-      (ticket.status === 'Assigned' && !ticket.technician)
+      (ticket.status === 'Assigned' && !ticket.technicianId)
     )
   );
 
@@ -50,8 +50,8 @@
   let attentionQueue = $derived(
     [...active]
       .sort((a, b) => {
-        const aUnassigned = !a.technician ? 0 : 1;
-        const bUnassigned = !b.technician ? 0 : 1;
+        const aUnassigned = !a.technicianId ? 0 : 1;
+        const bUnassigned = !b.technicianId ? 0 : 1;
 
         if (aUnassigned !== bUnassigned) {
           return aUnassigned - bUnassigned;
@@ -399,15 +399,6 @@
     margin: 6px 0 0;
     font-size: 13px;
     line-height: 1.5;
-  }
-
-  .workspace-label {
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 6px 10px;
-    color: var(--secondary);
-    font-size: 11px;
-    white-space: nowrap;
   }
 
   .admin-stats {

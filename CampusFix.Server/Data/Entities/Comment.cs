@@ -11,6 +11,7 @@ public class Comment
     public ApplicationUser User { get; set; } = null!;
 
     public required string CommentText { get; set; }
+    public string? AuthorRole { get; set; }
     public bool IsStaffOnly { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

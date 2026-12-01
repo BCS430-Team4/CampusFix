@@ -1,15 +1,14 @@
-
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { CampusFixAPI } from '$lib/api';
+  import { CampusFixAPI, TicketCreatedError, type Technician } from '$lib/api';
   import { BUILDINGS, CATEGORIES } from '$lib/shared.js';
   import {
-    DEMO_TECHNICIANS,
     TICKET_URGENCY_LEVELS,
     buildAdminTicketPatch
   } from '$lib/admin-tickets';
+  import ReportPhotoPicker from '$lib/components/ReportPhotoPicker.svelte';
   import Icon from '$lib/components/Icon.svelte';
   import LocationPicker from '$lib/components/LocationPicker.svelte';
   import type {
@@ -32,7 +31,16 @@
   let location = $state<TicketLocation | null>(null);
   let showLocationPicker = $state(false);
   let locationButton: HTMLButtonElement;
-  let photoCount = $state(0);
+  let photos = $state.raw<File[]>([]);
+  let checking = $state(false);
+  let createdId = $state<string | null>(null);
+  let directory = $state<Technician[]>([]);
+  let directoryError = $state('');
+  onMount(() => {
+    CampusFixAPI.getTechnicians().then((entries) => directory = entries).catch(() => {
+      directoryError = 'Unable to load technicians. You can assign one later.';
+    });
+  });
 
   // Form state
   let submitting = $state(false);
@@ -51,7 +59,7 @@
   async function submit(event: SubmitEvent) {
     event.preventDefault();
 
-    if (submitting) return;
+    if (submitting || checking) return;
 
     submitError = '';
 
@@ -73,19 +81,25 @@
 
     submitting = true;
 
-    let createdId: string | null = null;
-
     try {
-      // First create the maintenance ticket.
-      const created = await CampusFixAPI.addTicket(input);
-      createdId = created.id;
+      if (!createdId) {
+        try {
+          createdId = (await CampusFixAPI.addTicket(input)).id;
+        } catch (error) {
+          if (!(error instanceof TicketCreatedError)) throw error;
+          createdId = error.ticketId;
+        }
+      }
+      const created = await CampusFixAPI.getTicket(createdId);
+      if (!created) throw new Error('Unable to load the created ticket.');
+      if (photos.length) await CampusFixAPI.saveTicketPhotos(created, photos);
 
       // Then save administrator-only fields.
       if (priority || technician) {
         const patch = buildAdminTicketPatch(created, {
           priority: priority || null,
-          technician: technician || null
-        });
+          technicianId: technician || null
+        }, directory);
 
         if (Object.keys(patch).length > 0) {
           const updated = await CampusFixAPI.updateTicket(
@@ -109,8 +123,8 @@
 
       if (createdId) {
         submitError =
-          `Ticket ${createdId} was created, but assignment or navigation ` +
-          'could not be completed. Review it before submitting another.';
+          `Ticket ${createdId} was created, but the remaining changes ` +
+          'could not be completed. Retry or open the ticket below.';
       } else {
         submitError =
           'Unable to create the ticket. Check the backend connection and try again.';
@@ -152,10 +166,10 @@
         {submitError}
       </div>
 
-      {#if submitError.includes('was created')}
+      {#if createdId}
         <p>
-          <a href={resolve('/admin/assigned')}>
-            Review campus tickets
+          <a href={resolve('/admin/tickets/[id]', { id: createdId })}>
+            Open ticket {createdId}
           </a>
         </p>
       {/if}
@@ -316,35 +330,7 @@
     <section class="form-panel">
       <h2 class="section-title">Photos</h2>
 
-      <p class="field-help">
-        Photo selection preview only. CampusFix does not yet
-        upload or store selected images.
-      </p>
-
-      <label class="field-label" for="admin-ticket-photos">
-        Select Photos (Optional)
-      </label>
-
-      <label class="dropzone" for="admin-ticket-photos">
-        <Icon name="camera" size={24} />
-
-        <span class="secondary-text">
-          {photoCount
-            ? `${photoCount} photo${photoCount > 1 ? 's' : ''} selected`
-            : 'Choose photos from your device'}
-        </span>
-
-        <input
-          id="admin-ticket-photos"
-          type="file"
-          accept="image/*"
-          multiple
-          disabled={submitting}
-          onchange={(event) => {
-            photoCount = event.currentTarget.files?.length ?? 0;
-          }}
-        />
-      </label>
+      <ReportPhotoPicker bind:files={photos} bind:checking disabled={submitting} />
     </section>
 
     <!-- Administrator Options -->
@@ -386,17 +372,14 @@
           >
             <option value="">Unassigned</option>
 
-            {#each DEMO_TECHNICIANS as name (name)}
-              <option value={name}>{name}</option>
+            {#each directory as tech (tech.id)}
+              <option value={tech.id}>{tech.name}</option>
             {/each}
           </select>
         </div>
       </div>
 
-      <p class="field-help">
-        Technician assignments currently use the available demo
-        technician list until the backend supports a staff directory.
-      </p>
+      {#if directoryError}<p role="alert">{directoryError}</p>{/if}
     </section>
 
     <div class="form-actions">
@@ -407,7 +390,7 @@
       <button
         class="btn-primary submit-button"
         type="submit"
-        disabled={submitting}
+        disabled={submitting || checking}
       >
         {submitting ? 'Creating ticket…' : 'Create Ticket'}
       </button>

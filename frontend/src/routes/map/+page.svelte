@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { CampusFixAPI, type Ticket } from '$lib/api';
+	import { resolve } from '$app/paths';
+	import { CampusFixAPI } from '$lib/api';
 	import type * as Leaflet from 'leaflet';
 	import {
 		CAMPUS_BUILDINGS,
@@ -11,7 +12,8 @@
 	import TicketRow from '$lib/components/TicketRow.svelte';
 	import 'leaflet/dist/leaflet.css';
 
-	let tickets = $state<Ticket[]>([]);
+	type MapReport = Awaited<ReturnType<typeof CampusFixAPI.getCampusMapReports>>[number];
+	let tickets = $state<MapReport[]>([]);
 	let ticketError = $state('');
 	let showAll = $state(false);
 	let selected = $state('');
@@ -28,22 +30,37 @@
 			(ticket) => showAll || ['Open', 'Assigned', 'In progress'].includes(ticket.status)
 		)
 	);
-	let buildings = $derived(
-		CAMPUS_BUILDINGS.map((building) => ({
-			...building,
-			tickets: visible.filter((ticket) => ticket.building === building.name)
-		})).filter((building) => building.tickets.length)
-	);
+	type ReportPlace = { key: string; name: string; position: Leaflet.LatLngTuple; tickets: MapReport[] };
+	let places = $derived.by(() => {
+		const grouped = new Map<string, ReportPlace>();
+		for (const ticket of visible) {
+			const building = CAMPUS_BUILDINGS.find((item) => item.name === ticket.building);
+			const position: Leaflet.LatLngTuple | undefined = ticket.location
+				? [ticket.location.latitude, ticket.location.longitude]
+				: building?.position;
+			if (!position) continue;
+			const key = position.join(',');
+			const place = grouped.get(key);
+			if (place) place.tickets.push(ticket);
+			else grouped.set(key, {
+				key,
+				name: ticket.location ? (ticket.room === 'Not specified' ? ticket.title : ticket.room) : ticket.building,
+				position,
+				tickets: [ticket]
+			});
+		}
+		return Array.from(grouped.values());
+	});
 	let unmapped = $derived(
 		visible.filter(
-			(ticket) => !CAMPUS_BUILDINGS.some((building) => building.name === ticket.building)
+			(ticket) => !ticket.location && !CAMPUS_BUILDINGS.some((building) => building.name === ticket.building)
 		)
 	);
-	let selectedTickets = $derived(visible.filter((ticket) => ticket.building === selected));
+	let selectedPlace = $derived(places.find((place) => place.key === selected));
 
-	function choose(building: (typeof CAMPUS_BUILDINGS)[number]) {
-		selected = building.name;
-		map?.panTo(building.position as Leaflet.LatLngTuple);
+	function choose(place: ReportPlace) {
+		selected = place.key;
+		map?.panTo(place.position);
 	}
 
 	function setFilter(all: boolean) {
@@ -61,7 +78,7 @@
 		let observer: ResizeObserver | undefined;
 		let instance: Leaflet.Map | undefined;
 
-		void CampusFixAPI.getTickets()
+		void CampusFixAPI.getCampusMapReports()
 			.then((result) => {
 				if (!disposed) tickets = result;
 			})
@@ -98,7 +115,7 @@
 		const layer = markerLayer;
 		if (!map || !L || !layer) return;
 		layer.clearLayers();
-		for (const building of buildings) {
+		for (const building of places) {
 			const pin = document.createElement('span');
 			pin.className = 'pin-count';
 			const count = document.createElement('span');
@@ -123,12 +140,27 @@
 				keyboard: true
 			}).addTo(layer);
 			marker.on('click', () => choose(building));
-			marker.bindTooltip(building.name, { direction: 'top', offset: [0, -34] });
+			const tooltip = document.createElement('span');
+			tooltip.textContent = building.name;
+			marker.bindTooltip(tooltip, { direction: 'top', offset: [0, -34] });
 		}
 	});
 </script>
 
 <svelte:head><title>Campus map — CampusFix</title></svelte:head>
+{#snippet reportRow(ticket: MapReport)}
+	{#if ticket.isMine}
+		<TicketRow {ticket} />
+	{:else}
+		<a class="ticket-row" href={resolve('/map/[id]', { id: ticket.id })}>
+			<div class="top">
+				<span><span class="ticket-id">{ticket.id}</span> <span class="ticket-title">{ticket.title}</span></span>
+				<span class="status-tag">{ticket.status}</span>
+			</div>
+			<div class="ticket-meta">{ticket.category}</div>
+		</a>
+	{/if}
+{/snippet}
 <main class="content">
 	{#if ticketError}<p class="notice-box" role="alert">{ticketError}</p>{/if}
 	<div class="map-heading">
@@ -163,7 +195,7 @@
 	</div>
 	{#if mapFailed}
 		<p class="notice-box" role="status">
-			The map couldn’t load. You can still select a building below.
+			The map couldn’t load. You can still select a location below.
 		</p>
 	{:else if tileError}
 		<div class="tile-notice" role="status">
@@ -175,23 +207,23 @@
 			>
 		</div>
 	{/if}
-	<h2 class="section-title">Buildings with reports</h2>
+	<h2 class="section-title">Reported locations</h2>
 	<div class="building-list">
-		{#each buildings as building (building.name)}
+		{#each places as building (building.key)}
 			<button
 				class="building-button"
-				class:selected={selected === building.name}
-				aria-pressed={selected === building.name}
+				class:selected={selected === building.key}
+				aria-pressed={selected === building.key}
 				onclick={() => choose(building)}
 			>
 				<span>{building.name}</span><span class="building-count">{building.tickets.length}</span>
 			</button>
 		{:else}<div class="empty-state">No mapped reports in this view.</div>{/each}
 	</div>
-	{#if selected}
-		<section class="building-details" aria-label={'Reports at ' + selected} aria-live="polite">
-			<h2 class="section-title">{selected}</h2>
-			{#each selectedTickets as ticket (ticket.id)}<TicketRow {ticket} />{/each}
+	{#if selectedPlace}
+		<section class="building-details" aria-label={'Reports at ' + selectedPlace.name} aria-live="polite">
+			<h2 class="section-title">{selectedPlace.name}</h2>
+			{#each selectedPlace.tickets as ticket (ticket.id)}{@render reportRow(ticket)}{/each}
 		</section>
 	{/if}
 	{#if unmapped.length}
@@ -200,7 +232,7 @@
 				>{unmapped.length} report{unmapped.length === 1 ? '' : 's'} without a mapped building</summary
 			>
 			<p class="secondary-text">These locations haven’t been confirmed yet.</p>
-			{#each unmapped as ticket (ticket.id)}<TicketRow {ticket} />{/each}
+			{#each unmapped as ticket (ticket.id)}{@render reportRow(ticket)}{/each}
 		</details>
 	{/if}
 </main>

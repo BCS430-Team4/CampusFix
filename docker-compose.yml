@@ -5,7 +5,8 @@
 # 2. docker compose up -d
 
 networks:
-  proxy:          # Traefik ↔ app
+  proxy:
+    name: campusfix-proxy
   internal:       # Postgres + MinIO — not exposed to Traefik
 
 volumes:
@@ -27,7 +28,7 @@ services:
       # Docker provider
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false
-      - --providers.docker.network=proxy
+      - --providers.docker.network=campusfix-proxy
 
       # Entrypoints
       - --entrypoints.web.address=:80
@@ -81,6 +82,8 @@ services:
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
+      SILO_ROOT_USER: ${SILO_ROOT_USER}
+      SILO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD}
       MINIO_ROOT_USER: ${SILO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD}
     volumes:
@@ -88,7 +91,7 @@ services:
     networks:
       - internal
     healthcheck:
-      test: ["CMD", "mcli", "ready", "local"]
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/ready"]
       interval: 30s
       retries: 3
       start_period: 20s
@@ -112,8 +115,8 @@ services:
 
       # MinIO / S3 endpoint — matches the Aspire minio connection string key
       ConnectionStrings__minio: >-
-        Endpoint=silo:9000;AccessKey=${SILO_ROOT_USER};
-        SecretKey=${SILO_ROOT_PASSWORD};SSL=false
+        Endpoint=http://silo:9000/;AccessKey=${SILO_ROOT_USER};
+        SecretKey=${SILO_ROOT_PASSWORD}
 
       # Default admin account seeded on first run (see DbInitializer)
       Seed__AdminEmail: ${ADMIN_EMAIL}

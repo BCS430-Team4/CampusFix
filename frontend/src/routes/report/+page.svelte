@@ -2,7 +2,7 @@
 	import { getContext, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { CampusFixAPI, type Ticket } from '$lib/api';
+	import { CampusFixAPI, TicketCreatedError } from '$lib/api';
 	import { BUILDINGS, CATEGORIES } from '$lib/shared.js';
 	import Topbar from '$lib/components/Topbar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -17,7 +17,7 @@
 	let room = $state('');
 	let photoFiles = $state.raw<File[]>([]);
 	let checkingPhotos = $state(false);
-	let createdTicket = $state.raw<Ticket | null>(null);
+	let createdTicket = $state<{ id: string } | null>(null);
 	let errors = $state({ category: false, title: false });
 	let location = $state<TicketLocation | null>(null);
 	let showLocationPicker = $state(false);
@@ -48,8 +48,16 @@
 		};
 		submitting = true;
 		try {
-			const ticket = createdTicket ?? (await CampusFixAPI.addTicket(input));
-			createdTicket = ticket;
+			if (!createdTicket) {
+				try {
+					const ticket = await CampusFixAPI.addTicket(input);
+					createdTicket = { id: ticket.id };
+				} catch (error) {
+					if (!(error instanceof TicketCreatedError)) throw error;
+					createdTicket = { id: error.ticketId };
+				}
+			}
+			const ticket = createdTicket;
 			if (photoFiles.length) {
 				try {
 					await CampusFixAPI.saveTicketPhotos(ticket, photoFiles);
@@ -57,16 +65,12 @@
 					submitError =
 						'Ticket ' +
 						ticket.id +
-						' was created. This browser could not save the photos. Retry or open the ticket without them.';
+						' was created, but the photo upload could not be confirmed. Retry or open the ticket.';
 					return;
 				}
 			}
 			await goto(resolve('/tickets/[id]', { id: ticket.id }));
-			notify(
-				location && !ticket.location
-					? 'Report saved, but the pin could not be stored in this browser.'
-					: 'Report submitted'
-			);
+			notify('Report submitted');
 		} catch {
 			submitError = createdTicket
 				? 'Your report was saved. Open the ticket below.'
@@ -154,9 +158,6 @@
 					Map location <span class="optional">(optional)</span>
 				</h2>
 				<p class="location-help">Help us find the issue. Your best estimate is fine.</p>
-				<p class="location-help">
-					Map pins are saved only in this browser and aren't shared with other devices yet.
-				</p>
 				{#if location}<p class="location-saved" role="status">
 						<Icon name="map-pin" size={18} /><span>Approximate location added</span>
 					</p>{/if}

@@ -1,63 +1,39 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { CampusFixAPI, type Ticket } from '$lib/api';
+	import type { Ticket } from '$lib/api';
 	import Icon from './Icon.svelte';
 
-	let { ticket }: { ticket: Pick<Ticket, 'id' | 'created'> } = $props();
-	let photos = $state.raw<{ name: string; url: string }[]>([]);
-	let error = $state(false);
-	let selected = $state<number | null>(null);
+	let { ticket }: { ticket: Pick<Ticket, 'photos'> } = $props();
+	let photos = $derived(ticket.photos);
+	let selectedUrl = $state<string | null>(null);
+	let selected = $derived(photos.findIndex((photo) => photo.url === selectedUrl));
 	let originalButton: HTMLButtonElement;
 	let closeButton = $state<HTMLButtonElement>();
 	let viewer = $state<HTMLElement>();
-	let current = $derived(selected === null ? undefined : photos[selected]);
-
-	$effect(() => {
-		const identity = { id: ticket.id, created: ticket.created };
-		let active = true;
-		const urls: string[] = [];
-		selected = null;
-		error = false;
-		photos = [];
-		CampusFixAPI.getTicketPhotos(identity)
-			.then((files) => {
-				if (!active) return;
-				photos = files.map((file) => {
-					const url = URL.createObjectURL(file);
-					urls.push(url);
-					return { name: file.name, url };
-				});
-			})
-			.catch(() => {
-				if (active) error = true;
-			});
-		return () => {
-			active = false;
-			urls.forEach((url) => URL.revokeObjectURL(url));
-		};
-	});
+	let current = $derived(photos[selected]);
 
 	async function open(index: number, button: HTMLButtonElement) {
 		originalButton = button;
-		selected = index;
+		selectedUrl = photos[index].url;
 		await tick();
 		closeButton?.focus();
 	}
 
 	function close() {
-		selected = null;
+		selectedUrl = null;
 		originalButton?.focus();
 	}
 
 	function move(step: number) {
-		if (selected === null) return;
-		selected = Math.max(0, Math.min(photos.length - 1, selected + step));
-		if (selected === 0 || selected === photos.length - 1)
+		if (selected < 0) return;
+		const next = Math.max(0, Math.min(photos.length - 1, selected + step));
+		selectedUrl = photos[next].url;
+		if (next === 0 || next === photos.length - 1)
 			closeButton?.focus({ preventScroll: true });
 	}
 
 	function handleKey(event: KeyboardEvent) {
-		if (selected === null || !viewer?.contains(document.activeElement)) return;
+		if (selected < 0 || !viewer?.contains(document.activeElement)) return;
 		if (event.key === 'Escape') close();
 		else if (event.key === 'ArrowLeft') move(-1);
 		else if (event.key === 'ArrowRight') move(1);
@@ -78,22 +54,22 @@
 				<button
 					class="photo"
 					type="button"
-					aria-label={'Enlarge ' + photo.name}
+					aria-label={'Enlarge ' + photo.fileName}
 					aria-expanded={selected === index}
 					onclick={(event) => open(index, event.currentTarget)}
 				>
-					<img src={photo.url} alt="" />
-					<span class="caption">{photo.name}<Icon name="expand" size={16} /></span>
+					<img src={photo.url} alt={photo.fileName} loading="lazy" />
+					<span class="caption">{photo.fileName}<Icon name="expand" size={16} /></span>
 				</button>
 			{/each}
 		</div>
-		{#if current && selected !== null}
+		{#if current}
 			<section class="viewer" aria-label="Enlarged photo" bind:this={viewer}>
 				<div class="controls">
-					<strong>{current.name}</strong>
+					<strong>{current.fileName}</strong>
 					<button type="button" bind:this={closeButton} onclick={close}>Close photo</button>
 				</div>
-				<img class="large" src={current.url} alt={'Report photo: ' + current.name} />
+				<img class="large" src={current.url} alt={'Report photo: ' + current.fileName} />
 				{#if photos.length > 1}
 					<div class="controls navigation">
 						<button type="button" disabled={selected === 0} onclick={() => move(-1)}
@@ -108,8 +84,6 @@
 			</section>
 		{/if}
 	</section>
-{:else if error}
-	<p class="secondary-text" role="status">Photo storage is unavailable in this browser.</p>
 {/if}
 
 <style>

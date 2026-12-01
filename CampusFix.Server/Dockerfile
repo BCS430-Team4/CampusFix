@@ -2,10 +2,8 @@
 FROM node:22-alpine AS frontend-build
 WORKDIR /src/frontend
 
-COPY frontend/package*.json ./
-RUN npm ci
-
 COPY frontend/ ./
+RUN npm ci
 # Point the API proxy at the server container at build time (Vite only uses
 # this during `vite dev`; for the static build we just need a placeholder so
 # the config file parses correctly).

@@ -1,13 +1,29 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { DEMO_ROLES, type DemoRole } from '$lib/demo-access';
-  import { enterDemoRole } from '$lib/demo-session';
+  import { page } from '$app/state';
+  import { CampusFixAPI } from '$lib/api';
+  import { nextWorkspace } from '$lib/demo-access';
 
-  let role = $state<DemoRole>('Student');
+  let email = $state('');
+  let password = $state('');
+  let error = $state('');
+  let submitting = $state(false);
 
-  function handleSubmit(event: SubmitEvent) {
+  async function handleSubmit(event: SubmitEvent) {
     event.preventDefault();
-    void enterDemoRole(role);
+    if (submitting) return;
+    error = '';
+    submitting = true;
+    try {
+      await CampusFixAPI.login(email.trim(), password);
+      const next = nextWorkspace(page.url.searchParams.get('next'), page.url.origin);
+      await goto(next ?? resolve('/'), { replaceState: true, invalidateAll: true });
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'Unable to log in. Please try again.';
+    } finally {
+      submitting = false;
+    }
   }
 </script>
 
@@ -54,25 +70,16 @@
         <p class="secondary-text">Log in to continue to CampusFix.</p>
       </div>
 
-      <p class="notice-box auth-message">
-        Demo mode: choose a role to explore its dashboard. Any email and password
-        work, including blank fields. No sign-in details are saved.
-      </p>
+      {#if error}<p class="notice-box auth-message" role="alert">{error}</p>{/if}
 
-      <form onsubmit={handleSubmit} novalidate>
-        <div class="field-block">
-          <label class="field-label" for="role">I am a</label>
-          <select id="role" name="role" bind:value={role}>
-            {#each DEMO_ROLES as option (option)}
-              <option value={option}>{option}</option>
-            {/each}
-          </select>
-        </div>
+      <form onsubmit={handleSubmit} aria-busy={submitting}>
         <div class="field-block">
           <label class="field-label" for="email">Email address</label>
           <input
             id="email"
             name="email"
+            required
+            bind:value={email}
             type="email"
             autocomplete="email"
             placeholder="you@example.edu"
@@ -84,19 +91,21 @@
           <input
             id="password"
             name="password"
+            required
+            bind:value={password}
             type="password"
             autocomplete="current-password"
             placeholder="Enter your password"
           />
         </div>
 
-        <button class="btn-primary login-button" type="submit">Log in</button>
+        <button class="btn-primary login-button" type="submit" disabled={submitting}>{submitting ? 'Logging in…' : 'Log in'}</button>
       </form>
 
       <div class="auth-links">
         <p>
           New to CampusFix?
-          <a href={resolve('/signup')}>Create an account</a>
+          <a href={resolve('/signup') + page.url.search}>Create an account</a>
         </p>
 
         <p>
@@ -296,8 +305,7 @@
     font-weight: 600;
   }
 
-  .field-block input,
-  .field-block select {
+  .field-block input {
     box-sizing: border-box;
     width: 100%;
     min-height: 50px;
@@ -314,8 +322,7 @@
     color: #8a948e;
   }
 
-  .field-block input:focus,
-  .field-block select:focus {
+  .field-block input:focus {
     border-color: #168a78;
     outline: none;
     box-shadow: 0 0 0 3px rgba(22, 138, 120, 0.14);

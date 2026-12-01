@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { page } from '$app/state';
     import { onMount } from 'svelte';
     import { resolve } from '$app/paths';
     import { CampusFixAPI, type Ticket } from '$lib/api';
     import { CATEGORIES } from '$lib/shared.js';
 
-    const technicianName = 'J. Delgado';
 
     let tickets = $state<Ticket[]>([]);
     let loading = $state(true);
@@ -16,8 +16,8 @@
 
     let completed = $derived(
         tickets.filter(ticket => 
-            ticket.technician === technicianName &&
-            ticket.status === 'Resolved'
+            ticket.technicianId === page.data.profile?.id &&
+            ['Resolved', 'Closed'].includes(ticket.status)
         )
     );
 

@@ -1,56 +1,59 @@
-<script>
-  import { onMount, setContext } from 'svelte';
-  import { goto } from '$app/navigation';
-  import { page } from '$app/state';
-  import Topbar from '$lib/components/Topbar.svelte';
-  import '../app.css';
+<script lang="ts">
+	import favicon from '$lib/assets/favicon.svg';
+	import { onMount, setContext } from 'svelte';
+	import type { Snippet } from 'svelte';
+	import { invalidate } from '$app/navigation';
+	import { workspaceRole } from '$lib/demo-access';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import Topbar from '$lib/components/Topbar.svelte';
+	import '../app.css';
 
-  let { children } = $props();
-  let message = $state('');
-  let timer;
-  const tabs = [['/', 'Dashboard'], ['/my-tickets', 'My tickets'], ['/map', 'Map']];
-  let secondary = $derived(page.url.pathname === '/report' || page.url.pathname.startsWith('/tickets/'));
+	let { children }: { children: Snippet } = $props();
+	let message = $state('');
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const tabs = [
+		['/student', 'Dashboard'],
+		['/my-tickets', 'My tickets'],
+		['/map', 'Map']
+	] as const;
+	let secondary = $derived(
+		page.url.pathname === '/report' || page.url.pathname.startsWith('/tickets/') || page.route.id === '/map/[id]'
+	);
+	let studentView = $derived(
+		workspaceRole(page.route.id) === 'Student' && page.data.role === 'Student'
+	);
 
-  function notify(text) {
-    message = text;
-    clearTimeout(timer);
-    timer = setTimeout(() => message = '', 2400);
-  }
+	function notify(text: string) {
+		message = text;
+		clearTimeout(timer);
+		timer = setTimeout(() => (message = ''), 2400);
+	}
 
-  setContext('notify', notify);
+	setContext('notify', notify);
 
-  onMount(() => {
-    const hash = location.hash.slice(1);
-    if (hash.startsWith('/')) {
-      const [path, query = ''] = hash.split('?');
-      const params = new URLSearchParams(query);
-      const routes = { '/dashboard': '/', '/my-tickets': '/my-tickets', '/report': '/report', '/profile': '/profile', '/map': '/map' };
-      if (path === '/ticket' && params.has('id')) {
-        goto('/tickets/' + encodeURIComponent(params.get('id')), { replaceState: true });
-      } else if (routes[path]) {
-        goto(routes[path], { replaceState: true });
-      }
-    }
-    return () => clearTimeout(timer);
-  });
+	onMount(() => {
+		function restoreSession(event: PageTransitionEvent) {
+			if (event.persisted) void invalidate('auth:session');
+		}
+		function checkVisibleSession() {
+			if (document.visibilityState === 'visible') void invalidate('auth:session');
+		}
+		document.addEventListener('visibilitychange', checkVisibleSession);
+		window.addEventListener('pageshow', restoreSession);
+		return () => {
+			document.removeEventListener('visibilitychange', checkVisibleSession);
+			window.removeEventListener('pageshow', restoreSession);
+			clearTimeout(timer);
+		};
+	});
 </script>
 
-<svelte:head><title>CampusFix</title></svelte:head>
-<div class="app">
-  {#if !secondary}
-    <Topbar />
-    <nav class="tabbar" aria-label="Main navigation">
-      {#each tabs as [href, label]}
-        <a class="tab" class:active={page.url.pathname === href} aria-current={page.url.pathname === href ? 'page' : undefined} {href}>{label}</a>
-      {/each}
-    </nav>
-  {/if}
-  {#key page.url.pathname + page.url.search}
-    {@render children()}
-  {/key}
-</div>
-<div class="toast" class:show={Boolean(message)} role="status">{message}</div>
+<svelte:head>
+	<link rel="icon" href={favicon} />
+</svelte:head>
 
+{#key JSON.stringify([page.data.profile?.id, page.url.pathname])}
 {#if !studentView}
 	{@render children()}
 {:else}
@@ -71,5 +74,6 @@
 		{@render children()}
 	</div>
 {/if}
+{/key}
 
 <div class="toast" class:show={message !== ''} role="status" aria-live="polite">{message}</div>

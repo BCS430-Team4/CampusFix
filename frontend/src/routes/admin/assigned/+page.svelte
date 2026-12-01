@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
+  import { assignedTechnicians } from '$lib/admin-tickets';
   import { CampusFixAPI, type Ticket } from '$lib/api';
   import { STATUS_COLOR } from '$lib/shared.js';
 
@@ -32,14 +33,7 @@
   let technician = $state('All');
   let sort = $state('newest');
 
-  // Get technician names from existing tickets.
-  let technicians = $derived(
-    [...new Set(
-      tickets
-        .map(ticket => ticket.technician)
-        .filter((name): name is string => !!name)
-    )].sort()
-  );
+  let technicians = $derived(assignedTechnicians(tickets));
 
   // Administrator statistics.
   let totalTickets = $derived(tickets.length);
@@ -91,8 +85,8 @@
       const matchesTechnician =
         technician === 'All' ||
         (technician === 'Unassigned'
-          ? !ticket.technician
-          : ticket.technician === technician);
+          ? !ticket.technicianId
+          : ticket.technicianId === technician);
 
       return (
         matchesSearch &&
@@ -293,8 +287,8 @@
             <option value="All">All technicians</option>
             <option value="Unassigned">Unassigned</option>
 
-            {#each technicians as name (name)}
-              <option value={name}>{name}</option>
+            {#each technicians as entry (entry.id)}
+              <option value={entry.id}>{entry.name}</option>
             {/each}
           </select>
         </div>
@@ -390,7 +384,7 @@
             <span class="detail-label">Assigned technician</span>
             <span
               class="detail-value"
-              class:unassigned={!ticket.technician}
+              class:unassigned={!ticket.technicianId}
             >
               {ticket.technician || 'Unassigned'}
             </span>

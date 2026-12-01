@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import { CampusFixAPI, type Ticket } from '$lib/api';
   import { STATUS_COLOR } from '$lib/shared.js';
 
-  const technicianName = 'J. Delgado';
   const statuses = ['All', 'Assigned', 'In progress', 'Open'];
   const priorityOrder: Record<string, number> = { High: 0, Medium: 1, Low: 2 };
 
@@ -19,7 +19,7 @@
 
   let assigned = $derived(
     tickets.filter(ticket =>
-      ticket.technician === technicianName &&
+      ticket.technicianId === page.data.profile?.id &&
       ['Open', 'Assigned', 'In progress'].includes(ticket.status)
     )
   );

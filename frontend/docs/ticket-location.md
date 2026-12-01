@@ -1,46 +1,9 @@
-# Optional report location
+# Report map pins
 
-The report form at `/report` keeps its category, title, description, building,
-room/location, and photo fields. “Choose on map” opens a Leaflet dialog using the
-same campus bounds, building coordinates, and OpenStreetMap tile configuration as
-`/map`. Opening the dialog does not select a location. Confirm saves the draft;
-Cancel or Escape discards it. A saved pin can be changed or removed. No device
-geolocation is requested. The map also supports keyboard panning followed by
-“Place pin at center.”
+The optional map picker on `/report` accepts a click, a drag, or keyboard panning followed by **Place pin at center**. **Use this location** applies the choice to the draft. Cancel or Escape keeps the previous selection. Students can change or remove the pin before submitting.
 
-New mock tickets store either `location: null` or:
+The ticket API accepts a nullable latitude and longitude, in decimal degrees. Both coordinates belong to the issue. A student can report an outdoor spot without selecting a building. Building and room stay independent of the pin. Opening a ticket in a second browser retrieves the same coordinates from the server.
 
-```json
-{
-	"location": {
-		"latitude": 40.750924,
-		"longitude": -73.431257,
-		"isApproximate": true
-	}
-}
-```
+The campus map uses a ticket's pin when present and can group reports at known buildings when a report has no pin. Mapping uses Leaflet and OpenStreetMap. If map tiles are unavailable, the ticket lists and saved coordinates remain accessible.
 
-Coordinates describe a student's estimate, not measured GPS accuracy. Building
-and room values are independent and are never inferred or overwritten by a pin.
-Existing stored tickets without `location` remain supported. The campus overview
-continues grouping reports by building; this feature does not change that view.
-
-## Backend handoff
-
-Notify the backend engineer that a future ticket create/read contract needs an
-optional location with nullable latitude/longitude (present together) and an
-approximate-location flag. The frontend uses decimal degrees (WGS84); retain the
-numerical coordinates without implying verified accuracy. A report must remain
-valid when location is absent. No backend or database files were changed.
-
-When the ticket API is ready, expose its client through `$lib/api.ts` and replace
-the current mock submission in the route with that client. The form input and
-location types live in `src/lib/types/ticket-location.ts`.
-
-## Verification
-
-Run `npm test` for mock storage round trips and compatibility checks. In `/report`,
-check click placement, dragging, keyboard center placement, confirm/reopen,
-Cancel/Escape, removal, and submission with and without a pin. The picker uses
-the existing OpenStreetMap attribution and lets students skip location when map
-imagery is unavailable.
+Pins from browser-only demo reports were never submitted to the server. They cannot be reconstructed from a building name or room.

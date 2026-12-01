@@ -25,13 +25,13 @@
         <a class="brand headline" href={resolve('/admin')}>CampusFix</a>
 
         <div class="topbar-right">
-            <span class="pill-role">Administrator</span>
+            <span class="pill-role">{page.data.role}</span>
             <a
                 class="avatar"
                 href={resolve('/admin/profile')}
                 aria-label="Open administrator profile"
             >   
-                AD
+                {page.data.initials}
             </a>
         </div>
     </div>

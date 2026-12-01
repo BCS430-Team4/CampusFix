@@ -60,6 +60,50 @@ public static class UserEndpoints
         .Produces<UserProfileDto>()
         .WithName("UpdateMyProfile");
 
+        group.MapGet("/technicians", async (UserManager<ApplicationUser> userManager) =>
+        {
+            var users = await userManager.GetUsersInRoleAsync(Roles.Technician);
+            return Results.Ok(users.Select(u => new TechnicianDto(u.Id, IssueEndpoints.FormatUserName(u)))
+                .OrderBy(t => t.Name).ThenBy(t => t.Id));
+        })
+        .RequireAuthorization(Policies.RequireAdmin)
+        .Produces<List<TechnicianDto>>()
+        .WithName("GetTechnicians");
+
+        group.MapGet("/technicians/candidate", async (string email, UserManager<ApplicationUser> users) =>
+        {
+            var user = await users.FindByEmailAsync(email.Trim());
+            if (user?.Email is null) return Results.NotFound();
+            var roles = await users.GetRolesAsync(user);
+            if (roles.Contains(Roles.Admin)) return Results.Conflict("This account is an administrator.");
+            if (roles.Contains(Roles.Technician)) return Results.Conflict("This account is already a technician.");
+            return Results.Ok(new TechnicianCandidateDto(user.Id, IssueEndpoints.FormatUserName(user), user.Email));
+        })
+        .RequireAuthorization(Policies.RequireAdmin)
+        .Produces<TechnicianCandidateDto>()
+        .Produces(StatusCodes.Status404NotFound)
+        .Produces<string>(StatusCodes.Status409Conflict)
+        .WithName("FindTechnicianCandidate");
+
+        group.MapPut("/technicians/{id}", async (string id, UserManager<ApplicationUser> users) =>
+        {
+            var user = await users.FindByIdAsync(id);
+            if (user?.Email is null) return Results.NotFound();
+            var roles = await users.GetRolesAsync(user);
+            if (roles.Contains(Roles.Admin)) return Results.Conflict("This account is an administrator.");
+            if (!roles.Contains(Roles.Technician))
+            {
+                var result = await users.AddToRoleAsync(user, Roles.Technician);
+                if (!result.Succeeded) return Results.Conflict("The account changed. Look it up again.");
+            }
+            return Results.Ok(new TechnicianDto(user.Id, IssueEndpoints.FormatUserName(user)));
+        })
+        .RequireAuthorization(Policies.RequireAdmin)
+        .Produces<TechnicianDto>()
+        .Produces(StatusCodes.Status404NotFound)
+        .Produces<string>(StatusCodes.Status409Conflict)
+        .WithName("PromoteTechnician");
+
         group.MapGet("/", async (string? role, UserManager<ApplicationUser> userManager, ApplicationDbContext db) =>
         {
             IList<ApplicationUser> users = string.IsNullOrWhiteSpace(role)
