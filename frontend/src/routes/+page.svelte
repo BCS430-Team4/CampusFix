@@ -49,50 +49,19 @@
       </div>
     </div>
 
-    <div class="hero-visual" aria-label="CampusFix ticket overview illustration">
-      <div class="visual-orbit orbit-one"></div>
-      <div class="visual-orbit orbit-two"></div>
-
-      <div class="visual-label">
-        <span class="live-dot"></span>
-        CAMPUS SERVICE OVERVIEW
+    <figure class="hero-preview">
+      <div class="screen-stack">
+        <a class="screen report-screen" href="/landing/report.webp" aria-label="Enlarge the report form screenshot">
+          <img src="/landing/report.webp" width="600" height="855" alt="CampusFix student report form" />
+        </a>
+        <a class="screen map-screen" href="/landing/map.webp" aria-label="Enlarge the campus map screenshot">
+          <img src="/landing/map.webp" width="600" height="992" alt="Student campus map with reported issues marked by pins" />
+        </a>
+        <a class="screen ticket-screen" href="/landing/ticket.webp" aria-label="Enlarge the ticket detail screenshot">
+          <img src="/landing/ticket.webp" width="600" height="855" alt="Ticket details for a walkway light repair" />
+        </a>
       </div>
-
-      <div class="visual-card main-card">
-        <div class="card-topline">
-          <span class="card-icon" aria-hidden="true">✳</span>
-          <span class="card-kicker">MAINTENANCE REQUEST</span>
-          <span class="status-pill">In progress</span>
-        </div>
-        <h2>Leaking sink</h2>
-        <p class="card-location">Roosevelt Hall <span>·</span> Room 3B</p>
-        <div class="progress-track"><span></span></div>
-        <div class="progress-caption">
-          <span>Request submitted</span>
-          <strong>Technician assigned</strong>
-        </div>
-      </div>
-
-      <div class="floating-card map-card">
-        <span class="map-pin" aria-hidden="true">●</span>
-        <div>
-          <strong>Campus map</strong>
-          <small>Find issues by building</small>
-        </div>
-        <span class="map-arrow" aria-hidden="true">↗</span>
-      </div>
-
-      <div class="floating-card resolved-card">
-        <span class="resolved-check" aria-hidden="true">✓</span>
-        <div>
-          <strong>Request resolved</strong>
-          <small>One less thing to worry about</small>
-        </div>
-      </div>
-
-      <div class="visual-spark spark-one" aria-hidden="true">✦</div>
-      <div class="visual-spark spark-two" aria-hidden="true">✧</div>
-    </div>
+    </figure>
 
     <div class="hero-bottom">
       <span>REPORT</span>
@@ -301,9 +270,9 @@
     position: relative;
     overflow: hidden;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
     align-items: center;
-    gap: 36px;
+    gap: 28px;
     width: min(1160px, calc(100% - 64px));
     min-height: 540px;
     margin: 0 auto;
@@ -346,8 +315,7 @@
     color: #b7ecd8;
   }
 
-  .eyebrow-dot,
-  .live-dot {
+  .eyebrow-dot {
     width: 7px;
     height: 7px;
     border-radius: 50%;
@@ -418,227 +386,28 @@
     font-weight: 800;
   }
 
-  .hero-visual {
-    position: relative;
-    min-height: 360px;
+  .hero-preview { position: relative; min-width: 0; margin: 0 -12px 0 0; }
+  .screen-stack {
     display: grid;
-    place-items: center;
-  }
-
-  .visual-orbit {
-    position: absolute;
-    border: 1px solid #ffffff1b;
-    border-radius: 50%;
-  }
-
-  .orbit-one {
-    width: 390px;
-    height: 390px;
-  }
-
-  .orbit-two {
-    width: 300px;
-    height: 300px;
-    border-style: dashed;
-  }
-
-  .visual-label {
-    position: absolute;
-    top: 16px;
-    left: 8%;
-    display: flex;
+    grid-template-columns: 26fr 48fr 26fr;
     align-items: center;
-    gap: 9px;
-    color: #c7e4db;
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 1.3px;
+    isolation: isolate;
   }
-
-  .live-dot {
-    width: 6px;
-    height: 6px;
-  }
-
-  .visual-card {
-    position: relative;
-    z-index: 1;
-    width: min(100%, 360px);
-    padding: 24px;
-    border: 1px solid #ffffff;
-    border-radius: 16px;
-    background: #fbfdf9;
-    color: var(--ink);
-    box-shadow: 0 24px 70px #001c1945;
-    transform: rotate(-2deg);
-  }
-
-  .card-topline {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .card-icon {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 9px;
-    background: #e0f5eb;
-    color: var(--green);
-    font-size: 18px;
-  }
-
-  .card-kicker {
-    color: #74827c;
-    font-size: 8px;
-    font-weight: 800;
-    letter-spacing: 1px;
-  }
-
-  .status-pill {
-    margin-left: auto;
-    padding: 6px 8px;
-    border-radius: 20px;
-    background: #e4f5dc;
-    color: #36783e;
-    font-size: 9px;
-    font-weight: 700;
-  }
-
-  .main-card h2 {
-    margin: 22px 0 5px;
-    font-size: 24px;
-    letter-spacing: -0.7px;
-  }
-
-  .card-location {
-    margin: 0;
-    color: var(--muted);
-    font-size: 12px;
-  }
-
-  .card-location span {
-    padding: 0 4px;
-    color: #9aa8a1;
-  }
-
-  .progress-track {
-    height: 7px;
-    margin-top: 28px;
+  .screen {
+    display: block;
+    min-width: 0;
+    border: 2px solid #fff;
+    border-radius: 11px;
     overflow: hidden;
-    border-radius: 9px;
-    background: #e8eee9;
-  }
-
-  .progress-track span {
-    display: block;
-    width: 68%;
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, #0b806c, #a6d85d);
-  }
-
-  .progress-caption {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    margin-top: 9px;
-    color: #819088;
-    font-size: 8px;
-  }
-
-  .progress-caption strong {
-    color: var(--green);
-  }
-
-  .floating-card {
-    position: absolute;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 14px;
-    border: 1px solid #ffffffa8;
-    border-radius: 12px;
     background: white;
-    color: var(--ink);
-    box-shadow: 0 14px 30px #001c1933;
+    box-shadow: 0 12px 30px #012e3655;
+    cursor: zoom-in;
   }
-
-  .floating-card strong,
-  .floating-card small {
-    display: block;
-  }
-
-  .floating-card strong {
-    font-size: 10px;
-  }
-
-  .floating-card small {
-    margin-top: 3px;
-    color: var(--muted);
-    font-size: 8px;
-  }
-
-  .map-card {
-    top: 68px;
-    right: 0;
-    transform: rotate(3deg);
-  }
-
-  .map-pin {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 9px;
-    background: #e6f5ed;
-    color: var(--green);
-    font-size: 16px;
-  }
-
-  .map-arrow {
-    margin-left: 8px;
-    color: var(--green);
-    font-size: 15px;
-  }
-
-  .resolved-card {
-    bottom: 38px;
-    left: 0;
-    transform: rotate(-3deg);
-  }
-
-  .resolved-check {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: var(--lime);
-    color: var(--deep);
-    font-size: 15px;
-    font-weight: 900;
-  }
-
-  .visual-spark {
-    position: absolute;
-    color: var(--lime);
-  }
-
-  .spark-one {
-    top: 95px;
-    left: 17%;
-    font-size: 23px;
-  }
-
-  .spark-two {
-    right: 11%;
-    bottom: 75px;
-    font-size: 28px;
-  }
+  .screen:focus-visible { outline: 3px solid #d9f478; outline-offset: 3px; z-index: 3; }
+  .screen img { display: block; width: 100%; height: auto; }
+  .map-screen { z-index: 2; }
+  .report-screen { margin-right: -10%; transform: translateY(-8%) rotate(-4deg); }
+  .ticket-screen { margin-left: -10%; transform: translateY(10%) rotate(4deg); }
 
   .hero-bottom {
     position: absolute;
@@ -926,9 +695,7 @@
       max-width: 560px;
     }
 
-    .hero-visual {
-      min-height: 330px;
-    }
+    .hero-preview { margin-inline: -10px; }
 
     .features-section {
       padding: 74px 0;
@@ -1007,40 +774,6 @@
       align-items: flex-start;
       flex-direction: column;
       gap: 17px;
-    }
-
-    .hero-visual {
-      min-height: 300px;
-      margin: 0 -8px;
-    }
-
-    .orbit-one {
-      width: 300px;
-      height: 300px;
-    }
-
-    .orbit-two {
-      width: 230px;
-      height: 230px;
-    }
-
-    .visual-card {
-      padding: 18px;
-    }
-
-    .map-card {
-      top: 28px;
-      right: -3px;
-    }
-
-    .resolved-card {
-      bottom: 18px;
-      left: -3px;
-    }
-
-    .visual-label {
-      top: 0;
-      left: 2%;
     }
 
     .feature-grid {
