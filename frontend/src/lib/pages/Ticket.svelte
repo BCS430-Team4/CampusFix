@@ -3,10 +3,11 @@
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { CampusFixAPI, type Ticket } from '../api';
-	import { STATUS_COLOR } from '../shared.js';
+	import TicketSummary from '../components/TicketSummary.svelte';
 	import Topbar from '../components/Topbar.svelte';
 	import Icon from '../components/Icon.svelte';
 	import TicketPhotos from '../components/TicketPhotos.svelte';
+	import TicketVote from '../components/TicketVote.svelte';
 	let {
 		id,
 		justSubmitted = false,
@@ -21,9 +22,6 @@
 	let title = $state('');
 	let description = $state('');
 	let comment = $state('');
-	let colors = $derived(
-		STATUS_COLOR[(ticket?.status ?? 'Open') as keyof typeof STATUS_COLOR] || STATUS_COLOR.Open
-	);
 
 	onMount(async () => {
 		try {
@@ -79,17 +77,9 @@
 		actionError = '';
 		busy = true;
 		try {
-			const updated = await CampusFixAPI.updateTicket(id, { status: 'Closed' });
-			if (!updated) throw new Error('Ticket missing');
-			ticket = updated;
-			let message = 'Report cancelled';
-			try {
-				await CampusFixAPI.addComment(id, 'Report cancelled by reporter.');
-			} catch {
-				message = 'Report cancelled, but the cancellation comment could not be saved.';
-			}
+			await CampusFixAPI.cancelTicket(id);
 			await goto(resolve('/my-tickets'));
-			notify(message);
+			notify('Report cancelled');
 		} catch {
 			actionError = 'Unable to cancel your report. Please try again.';
 		} finally {
@@ -148,52 +138,8 @@
 			>
 		</form>
 	{:else}
-		<div style="margin-bottom:18px;">
-			<span class="status-badge" style:color={colors[0]} style:background={colors[1]}
-				>{ticket.status}</span
-			>
-			{#if ticket.priority}<span
-					class="status-badge"
-					style="color:var(--warning);background:var(--warning-bg);margin-left:8px;"
-					>{ticket.priority} priority</span
-				>{/if}
-		</div>
-		<div class="meta-grid">
-			<div>
-				<div class="k">Category</div>
-				<div class="v">{ticket.category}</div>
-			</div>
-			<div>
-				<div class="k">Location</div>
-				<div class="v">{ticket.building} · {ticket.room}</div>
-			</div>
-			<div>
-				<div class="k">Assigned technician</div>
-				<div class="v">{ticket.technician || 'Not yet assigned'}</div>
-			</div>
-			<div>
-				<div class="k">Associated asset</div>
-				<div class="v">{ticket.asset || '—'}</div>
-			</div>
-			<div>
-				<div class="k">Created</div>
-				<div class="v">{ticket.created}</div>
-			</div>
-			<div>
-				<div class="k">Last updated</div>
-				<div class="v">{ticket.updated}</div>
-			</div>
-		</div>
-		<h2 class="section-title">Description</h2>
-		{#if ticket.location}<p class="notice-box">
-				Approximate map pin saved on this browser only. It isn't shared with other devices yet.
-			</p>{/if}
-		<div
-			class="secondary-text"
-			style="font-size:13px;line-height:1.5;margin-bottom:20px;white-space:pre-wrap;"
-		>
-			{ticket.description || 'No description provided.'}
-		</div>
+		<TicketSummary {ticket} />
+		<TicketVote {ticket} disabled={busy} onvote={(vote) => { if (ticket) ticket = { ...ticket, ...vote }; }} />
 		<TicketPhotos {ticket} />
 		{#if ticket.status === 'Open'}
 			<button class="btn-secondary" style="margin-bottom:8px;" onclick={edit} disabled={busy}

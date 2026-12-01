@@ -3,6 +3,11 @@ obj/
 /packages/
 riderModule.iml
 /_ReSharper.Caches/
+
+# Docker secrets — never commit
+.env
+
+*.user
 .idea/
 openapi.json
 

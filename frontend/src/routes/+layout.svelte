@@ -2,8 +2,7 @@
 	import favicon from '$lib/assets/favicon.svg';
 	import { onMount, setContext } from 'svelte';
 	import type { Snippet } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
-	import { readDemoRole } from '$lib/demo-session';
+	import { invalidate } from '$app/navigation';
 	import { workspaceRole } from '$lib/demo-access';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -19,7 +18,7 @@
 		['/map', 'Map']
 	] as const;
 	let secondary = $derived(
-		page.url.pathname === '/report' || page.url.pathname.startsWith('/tickets/')
+		page.url.pathname === '/report' || page.url.pathname.startsWith('/tickets/') || page.route.id === '/map/[id]'
 	);
 	let studentView = $derived(
 		workspaceRole(page.route.id) === 'Student' && page.data.role === 'Student'
@@ -35,10 +34,15 @@
 
 	onMount(() => {
 		function restoreSession(event: PageTransitionEvent) {
-			if (event.persisted && readDemoRole() !== page.data.role) void invalidateAll();
+			if (event.persisted) void invalidate('auth:session');
 		}
+		function checkVisibleSession() {
+			if (document.visibilityState === 'visible') void invalidate('auth:session');
+		}
+		document.addEventListener('visibilitychange', checkVisibleSession);
 		window.addEventListener('pageshow', restoreSession);
 		return () => {
+			document.removeEventListener('visibilitychange', checkVisibleSession);
 			window.removeEventListener('pageshow', restoreSession);
 			clearTimeout(timer);
 		};
@@ -49,6 +53,7 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
+{#key JSON.stringify([page.data.profile?.id, page.url.pathname])}
 {#if !studentView}
 	{@render children()}
 {:else}
@@ -69,5 +74,6 @@
 		{@render children()}
 	</div>
 {/if}
+{/key}
 
 <div class="toast" class:show={message !== ''} role="status" aria-live="polite">{message}</div>

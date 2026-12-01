@@ -1,296 +1,476 @@
-import type { CreateTicketInput, TicketLocation } from './types/ticket-location';
-import { clearTicketPhotos, getTicketPhotos, saveTicketPhotos } from './ticket-photos.ts';
-export type { CreateTicketInput, TicketLocation } from './types/ticket-location';
+import * as api from './api/generated.ts';
+import type { CreateTicketInput, TicketLocation } from './types/ticket-location.ts';
+
+export * from './api/generated.ts';
+export type { CreateTicketInput, TicketLocation } from './types/ticket-location.ts';
 
 export interface TicketComment {
-	id?: number;
+	id: number;
+	userId: string;
 	author: string;
 	role: string;
 	when: string;
 	body: string;
+	isStaffOnly: boolean;
+}
+
+export interface TicketPhoto {
+	id: number | string;
+	url: string;
+	fileName: string;
 }
 
 export interface Ticket {
 	id: string;
+	numericId: number;
 	title: string;
-	category: string;
-	building: string;
-	room: string;
 	description: string;
+	category: string;
+	categoryId: number;
+	building: string;
+	locationId: number | null;
+	room: string;
+	location: TicketLocation | null;
+	reporterId: string;
+	reporterName: string;
 	status: string;
-	priority: string | null;
+	priority: api.IssuePriority;
+	technicianId: string | null;
 	technician: string | null;
 	asset: string | null;
+	photoUrl: string | null;
+	photos: TicketPhoto[];
+	upvoteCount: number;
+	hasUpvoted: boolean;
 	created: string;
 	updated: string;
 	comments: TicketComment[];
-	/** Browser-only estimate until the backend supports coordinates. */
-	location: TicketLocation | null;
-	/** Derived from technician comments, not a separate database field. */
 	completionNotes?: string;
 	completedAt?: string;
 }
 
-type ServerTicket = Omit<Ticket, 'location' | 'completionNotes'>;
+export type AddTicketInput = Omit<CreateTicketInput, 'category'> &
+	({ category: string; categoryId?: number } | { category?: string; categoryId: number }) & {
+		locationId?: number | null;
+		files?: FileList | readonly File[] | null;
+	};
 
-/** The current technician in the demo role selector. */
-export const DEMO_TECHNICIAN = 'J. Delgado';
-
-export function isOpenUnassigned(ticket: Pick<Ticket, 'status' | 'technician'>): boolean {
-	return ticket.status === 'Open' && !ticket.technician?.trim();
+export interface UpdateTicketPatch {
+	title?: string;
+	description?: string;
+	category?: string;
+	categoryId?: number;
+	building?: string;
+	locationId?: number | null;
+	room?: string;
+	status?: string;
+	priority?: string | null;
+	technicianId?: string | null;
+	/** Older forms select a display name. Resolve it through the directory before writing. */
+	technician?: string | null;
+	asset?: string | null;
 }
 
-const updateFields = [
-	'title',
-	'category',
-	'building',
-	'room',
-	'description',
-	'status',
-	'priority',
-	'technician',
-	'asset'
-] as const;
-export type UpdateTicketPatch = Partial<Pick<Ticket, (typeof updateFields)[number]>>;
+export type Technician = api.TechnicianDto;
 
-export const TICKETS_ROUTE = '/api/tickets' as const;
-export const TICKET_BY_ID_ROUTE = '/api/tickets/:id' as const;
-export const TICKET_RESET_ROUTE = '/api/tickets/reset' as const;
-export const TICKET_COMMENTS_ROUTE = '/api/tickets/:ticketId/comments' as const;
-export const TICKET_COMMENT_BY_ID_ROUTE = '/api/tickets/:ticketId/comments/:commentId' as const;
-export const API_ROUTES = {
-	TICKETS: TICKETS_ROUTE,
-	TICKET_BY_ID: TICKET_BY_ID_ROUTE,
-	TICKET_RESET: TICKET_RESET_ROUTE,
-	TICKET_COMMENTS: TICKET_COMMENTS_ROUTE,
-	TICKET_COMMENT_BY_ID: TICKET_COMMENT_BY_ID_ROUTE
-} as const;
+export class TicketCreatedError extends Error {
+	readonly ticketId: string;
 
-const PIN_KEY = 'campusfix_local_ticket_pins_v1';
-const identityFields = ['created', 'title', 'category', 'building', 'room'] as const;
-type PinIdentity = Pick<Ticket, (typeof identityFields)[number]>;
-interface LocalPin {
-	identity: PinIdentity;
-	location: TicketLocation;
-}
-type PinStore = Record<string, LocalPin>;
-
-function readPins(): PinStore {
-	try {
-		const value: unknown = JSON.parse(localStorage.getItem(PIN_KEY) ?? '{}');
-		return value && typeof value === 'object' && !Array.isArray(value) ? (value as PinStore) : {};
-	} catch {
-		return {};
+	constructor(ticketId: string, cause: unknown) {
+		super(`Ticket ${ticketId} was created, but the upload or reload could not be confirmed.`, {
+			cause
+		});
+		this.name = 'TicketCreatedError';
+		this.ticketId = ticketId;
 	}
 }
 
-function writePins(pins: PinStore): boolean {
-	try {
-		localStorage.setItem(PIN_KEY, JSON.stringify(pins));
-		return true;
-	} catch {
-		return false;
+type IssueId = string | number;
+type IssueDto = api.IssueDetailDto | api.IssueSummaryDto;
+const options: RequestInit = { credentials: 'include' };
+
+function numericId(id: IssueId): number {
+	const digits = String(id).replace(/^CF-/i, '');
+	const value = Number(digits);
+	if (!/^\d+$/.test(digits) || !Number.isSafeInteger(value) || value < 1)
+		throw new Error(`Invalid issue id: ${id}`);
+	return value;
+}
+
+function displayId(id: number): string {
+	return `CF-${String(id).padStart(4, '0')}`;
+}
+
+export function isOpenUnassigned(ticket: Pick<Ticket, 'status' | 'technicianId'>): boolean {
+	return ticket.status === 'Open' && !ticket.technicianId;
+}
+
+function requireSuccess(response: { status: number; data: unknown }): void {
+	if (response.status < 200 || response.status >= 300) {
+		const detail = typeof response.data === 'string' ? `: ${response.data}` : '';
+		throw new Error(`CampusFix request failed (HTTP ${response.status})${detail}`);
 	}
 }
 
-function pinIdentity(ticket: ServerTicket): PinIdentity {
+async function data<T>(request: Promise<{ status: number; data: T }>): Promise<T> {
+	const response = await request;
+	requireSuccess(response);
+	return response.data;
+}
+
+function coordinate(value: unknown, limit: number): number | null {
+	if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+	const number = Number(value);
+	return Number.isFinite(number) && Math.abs(number) <= limit ? number : null;
+}
+
+function asLocation(latitude: unknown, longitude: unknown): TicketLocation | null {
+	const lat = coordinate(latitude, 90);
+	const lon = coordinate(longitude, 180);
+	return lat === null || lon === null
+		? null
+		: { latitude: lat, longitude: lon, isApproximate: true };
+}
+
+function formatDate(iso: string): string {
+	return new Date(iso).toLocaleDateString('en-US', {
+		month: 'short',
+		day: 'numeric',
+		year: 'numeric'
+	});
+}
+
+function mapPhoto(photo: api.IssuePhotoDto): TicketPhoto {
 	return {
-		created: ticket.created,
-		title: ticket.title,
-		category: ticket.category,
-		building: ticket.building,
-		room: ticket.room
+		id: photo.id,
+		url: photo.url,
+		fileName: photo.fileName || photo.objectKey.split('/').pop() || 'Photo'
 	};
 }
 
-function sameIdentity(pin: LocalPin, ticket: ServerTicket, patch: UpdateTicketPatch = {}): boolean {
-	return (
-		!!pin.identity &&
-		identityFields.every(
-			(field) =>
-				(field !== 'created' && Object.hasOwn(patch, field)) ||
-				pin.identity[field] === ticket[field]
+function mapComment(comment: api.CommentDto, currentUserId?: string): TicketComment {
+	// Imported comments can contain the old, viewer-relative role label.
+	const authorRole = comment.authorRole === 'You' ? '' : (comment.authorRole ?? '');
+	return {
+		id: Number(comment.id),
+		userId: comment.userId,
+		author: comment.authorName,
+		role: comment.userId === currentUserId ? 'You' : authorRole,
+		when: new Date(comment.createdAt).toLocaleString('en-US', {
+			month: 'short',
+			day: 'numeric',
+			hour: 'numeric',
+			minute: '2-digit'
+		}),
+		body: comment.commentText,
+		isStaffOnly: comment.isStaffOnly
+	};
+}
+
+function mapTicket(issue: IssueDto, currentUserId?: string): Ticket {
+	const id = numericId(issue.id);
+	if (!issue.status) throw new Error(`Missing status for issue ${id}.`);
+	return {
+		id: displayId(id),
+		numericId: id,
+		title: issue.title,
+		description: issue.description,
+		category: issue.categoryName,
+		categoryId: Number(issue.categoryId),
+		building: issue.locationName ?? 'Not specified',
+		locationId: issue.locationId == null ? null : Number(issue.locationId),
+		room: issue.specificLocationDetails ?? 'Not specified',
+		location: asLocation(issue.latitude, issue.longitude),
+		reporterId: issue.reporterId,
+		reporterName: issue.reporterName,
+		status: issue.status === 'InProgress' ? 'In progress' : issue.status,
+		priority: issue.priority,
+		technicianId: issue.technicianId,
+		technician: issue.technicianName,
+		asset: issue.asset,
+		photoUrl: issue.photoUrl,
+		photos: 'photos' in issue ? issue.photos.map(mapPhoto) : [],
+		upvoteCount: Number(issue.upvoteCount),
+		hasUpvoted: issue.hasUpvoted,
+		created: formatDate(issue.createdAt),
+		updated: formatDate(issue.updatedAt),
+		comments:
+			'comments' in issue
+				? issue.comments.map((comment) => mapComment(comment, currentUserId))
+				: [],
+		completionNotes: issue.completionNotes ?? undefined,
+		completedAt: issue.completedAt ?? undefined
+	};
+}
+
+async function getMe(): Promise<api.UserProfileDto | null> {
+	const result = await api.getMyProfile(options);
+	if (Number(result.status) === 401) return null;
+	requireSuccess(result);
+	return result.data;
+}
+
+async function getTicket(id: IssueId): Promise<Ticket> {
+	const issue = await data(api.getIssue(numericId(id), options));
+	const profile = issue.comments.length ? await getMe() : null;
+	return mapTicket(issue, profile?.id);
+}
+
+function getCategories() {
+	return data(api.getCategories(options));
+}
+function getLocations() {
+	return data(api.getLocations(options));
+}
+function getTechnicians(): Promise<Technician[]> {
+	return data(api.getTechnicians(options));
+}
+
+function findNamed<T extends { name: string }>(items: T[], name: string, field: string): T {
+	const normalized = name.trim().toLowerCase();
+	const matches = items.filter((item) => item.name.trim().toLowerCase() === normalized);
+	if (matches.length !== 1) throw new Error(`Choose a valid, unique ${field}: ${name}`);
+	return matches[0];
+}
+
+async function categoryId(id: number | undefined, name?: string): Promise<number> {
+	if (id !== undefined) return id;
+	if (!name?.trim()) throw new Error('Choose a category.');
+	return Number(findNamed(await getCategories(), name, 'category').id);
+}
+
+async function locationId(id: number | null | undefined, name?: string): Promise<number | null> {
+	if (id !== undefined) return id;
+	if (!name?.trim()) return null;
+	return Number(findNamed(await getLocations(), name, 'building').id);
+}
+
+async function saveTicketPhotos(
+	ticket: Pick<Ticket, 'id'>,
+	files: FileList | readonly File[]
+): Promise<void> {
+	if (files.length)
+		await data(api.uploadIssuePhotos(numericId(ticket.id), { files: Array.from(files) }, options));
+}
+
+async function addTicket(input: AddTicketInput): Promise<Ticket> {
+	const location = input.location;
+	if (location && !asLocation(location.latitude, location.longitude))
+		throw new Error('Invalid map coordinates.');
+	const [category, building] = await Promise.all([
+		categoryId(input.categoryId, input.category),
+		locationId(input.locationId, input.building)
+	]);
+	const body = {
+		title: input.title,
+		description: input.description ?? '',
+		categoryId: category,
+		locationId: building,
+		specificLocationDetails: input.room?.trim() || null,
+		latitude: location?.latitude ?? null,
+		longitude: location?.longitude ?? null,
+		asset: null,
+		photoUrl: null,
+		priority: null
+	};
+	const created = await data(api.createIssue(body, options));
+	const id = numericId(created.id);
+	try {
+		if (input.files?.length) await saveTicketPhotos({ id: displayId(id) }, input.files);
+		return await getTicket(id);
+	} catch (error) {
+		throw new TicketCreatedError(displayId(id), error);
+	}
+}
+
+async function managementPatch(
+	patch: UpdateTicketPatch
+): Promise<api.UpdateIssueManagementRequest> {
+	const result: api.UpdateIssueManagementRequest = {};
+	if (patch.priority !== undefined) {
+		const priority = patch.priority;
+		if (priority !== null && !Object.hasOwn(api.IssuePriority, priority))
+			throw new Error('Choose a valid priority.');
+		result.priority = priority as api.IssuePriority;
+	}
+	if (patch.status !== undefined) {
+		const status = patch.status === 'In progress' ? 'InProgress' : patch.status;
+		if (!Object.hasOwn(api.IssueStatus, status)) throw new Error('Choose a valid status.');
+		result.status = status as api.IssueStatus;
+	}
+	if (patch.asset !== undefined) result.asset = patch.asset;
+	if (patch.technicianId !== undefined) result.technicianId = patch.technicianId;
+	else if (patch.technician !== undefined) {
+		result.technicianId = patch.technician?.trim()
+			? findNamed(await getTechnicians(), patch.technician, 'technician').id
+			: null;
+	}
+	return result;
+}
+
+async function updateTicket(id: IssueId, patch: UpdateTicketPatch): Promise<Ticket> {
+	const issueId = numericId(id);
+	const management = await managementPatch(patch);
+	if (
+		patch.title !== undefined ||
+		patch.description !== undefined ||
+		patch.room !== undefined ||
+		patch.category !== undefined ||
+		patch.categoryId !== undefined ||
+		patch.building !== undefined ||
+		patch.locationId !== undefined
+	) {
+		const existing = await data(api.getIssue(issueId, options));
+		const body = {
+			title: patch.title ?? existing.title,
+			description: patch.description ?? existing.description,
+			categoryId:
+				patch.categoryId === undefined && patch.category === undefined
+					? existing.categoryId
+					: await categoryId(patch.categoryId, patch.category),
+			locationId:
+				patch.locationId === undefined && patch.building === undefined
+					? existing.locationId
+					: await locationId(patch.locationId, patch.building),
+			specificLocationDetails:
+				patch.room === undefined ? existing.specificLocationDetails : patch.room.trim() || null,
+			asset: existing.asset,
+			photoUrl: existing.photoUrl,
+			priority: existing.priority
+		};
+		await data(api.updateIssue(issueId, body, options));
+	}
+	if (Object.keys(management).length)
+		await data(api.updateIssueManagement(issueId, management, options));
+	return getTicket(issueId);
+}
+
+function addComment(id: IssueId, body: string, isStaffOnly?: boolean): Promise<Ticket>;
+// Earlier pages supplied display-only author and role arguments. The server authenticates authors.
+function addComment(id: IssueId, body: string, author: string, role?: string): Promise<Ticket>;
+async function addComment(
+	id: IssueId,
+	body: string,
+	staffOnlyOrAuthor?: boolean | string
+): Promise<Ticket> {
+	const issueId = numericId(id);
+	await data(
+		api.createIssueComment(
+			issueId,
+			{ commentText: body, isStaffOnly: staffOnlyOrAuthor === true },
+			options
 		)
 	);
-}
-
-function validLocation(point: TicketLocation): boolean {
-	return (
-		!!point &&
-		Number.isFinite(point.latitude) &&
-		Math.abs(point.latitude) <= 90 &&
-		Number.isFinite(point.longitude) &&
-		Math.abs(point.longitude) <= 180 &&
-		point.isApproximate === true
-	);
-}
-
-function removePin(id: string) {
-	const pins = readPins();
-	if (Object.hasOwn(pins, id)) {
-		delete pins[id];
-		writePins(pins);
-	}
-}
-
-function decorate(ticket: ServerTicket): Ticket {
-	const pins = readPins();
-	const pin = pins[ticket.id];
-	let location: TicketLocation | null = null;
-	if (pin && sameIdentity(pin, ticket) && validLocation(pin.location))
-		location = { ...pin.location };
-	else if (pin) removePin(ticket.id);
-	const notes = [...ticket.comments]
-		.reverse()
-		.find(
-			(comment) => comment.role === 'Technician' && comment.body.startsWith('Repair completed: ')
-		);
-	return {
-		...ticket,
-		priority: ticket.priority || null,
-		technician: ticket.technician || null,
-		asset: ticket.asset || null,
-		location,
-		...(notes ? { completionNotes: notes.body.slice('Repair completed: '.length) } : {})
-	};
-}
-
-function buildRoute(template: string, params: Record<string, string | number> = {}): string {
-	return Object.entries(params).reduce(
-		(path, [key, value]) => path.replace(`:${key}`, encodeURIComponent(String(value))),
-		template
-	);
-}
-
-async function apiFetch<T>(
-	url: string,
-	options: RequestInit = {},
-	allowMissing = false
-): Promise<T> {
-	const headers = new Headers(options.headers);
-	if (options.body !== undefined) headers.set('Content-Type', 'application/json');
-	const response = await fetch(url, { ...options, headers });
-	if (response.status === 404 && allowMissing) return null as T;
-	if (!response.ok) throw new Error(`API Error: ${response.status} ${response.statusText}`);
-	if (response.status === 204) return undefined as T;
-	return (await response.json()) as T;
+	return getTicket(issueId);
 }
 
 export const CampusFixAPI = {
-	getTicketPhotos,
+	async getCampusReport(id: string) {
+		const report = await data(api.getCampusReportDetail(numericId(id), options));
+		return {
+			...report,
+			id: displayId(numericId(report.id)),
+			status: report.status === 'InProgress' ? 'In progress' : report.status ?? '',
+			location: asLocation(report.latitude, report.longitude),
+			created: formatDate(report.createdAt),
+			updated: formatDate(report.updatedAt),
+			building: report.building ?? 'Not specified',
+			room: report.room ?? 'Not specified',
+			upvoteCount: Number(report.upvoteCount)
+		};
+	},
+	async setUpvote(id: string, hasUpvoted: boolean) {
+		const result = await api.setIssueUpvote(numericId(id), { hasUpvoted }, options);
+		if (Number(result.status) === 409) throw new Error('The report changed. Refresh to see its current status.');
+		requireSuccess(result);
+		return { ...result.data, upvoteCount: Number(result.data.upvoteCount) };
+	},
+	async getCampusMapReports() {
+		const reports = await data(api.getCampusMapReports(options));
+		return reports.map(report => ({
+			id: displayId(numericId(report.id)),
+			title: report.title,
+			category: report.category,
+			status: report.status === 'InProgress' ? 'In progress' : report.status ?? '',
+			building: report.building ?? 'Not specified',
+			room: report.room ?? 'Not specified',
+			location: asLocation(report.latitude, report.longitude),
+			isMine: report.isMine
+		}));
+	},
+	getTicket,
+	addTicket,
+	updateTicket,
 	saveTicketPhotos,
-	async getTickets(): Promise<Ticket[]> {
-		const tickets = await apiFetch<ServerTicket[]>(TICKETS_ROUTE);
-		if (!Array.isArray(tickets)) throw new Error('Invalid ticket response');
-		return tickets.map(decorate);
+	getCategories,
+	getLocations,
+	getTechnicians,
+	async findTechnicianCandidate(email: string): Promise<api.TechnicianCandidateDto> {
+		const result = await api.findTechnicianCandidate({ email: email.trim() }, options);
+		if (result.status === 404) throw new Error('No account uses that email. Ask the student to sign up first.');
+		if (result.status === 409) throw new Error(result.data);
+		requireSuccess(result);
+		return result.data;
 	},
-	async getTicket(id: string): Promise<Ticket | null> {
-		const ticket = await apiFetch<ServerTicket | null>(
-			buildRoute(TICKET_BY_ID_ROUTE, { id }),
-			{},
-			true
-		);
-		if (!ticket) {
-			removePin(id);
-			return null;
-		}
-		return decorate(ticket);
+	async promoteTechnician(id: string): Promise<Technician> {
+		const result = await api.promoteTechnician(id, options);
+		if (result.status === 404) throw new Error('This account no longer exists.');
+		if (result.status === 409) throw new Error(result.data);
+		requireSuccess(result);
+		return result.data;
 	},
-	async addTicket(data: CreateTicketInput): Promise<Ticket> {
-		const ticket = await apiFetch<ServerTicket>(TICKETS_ROUTE, {
-			method: 'POST',
-			body: JSON.stringify({
-				title: data.title,
-				category: data.category,
-				building: data.building || 'Not specified',
-				room: data.room || 'Not specified',
-				description: data.description || ''
-			})
-		});
-		if (data.location && validLocation(data.location)) {
-			const pins = readPins();
-			pins[ticket.id] = { identity: pinIdentity(ticket), location: { ...data.location } };
-			writePins(pins);
-		}
-		return decorate(ticket);
+	getMe,
+	async getTickets(params?: api.GetIssuesParams): Promise<Ticket[]> {
+		const issues = await data(api.getIssues(params, options));
+		return issues.map((issue) => mapTicket(issue));
 	},
-	async updateTicket(id: string, patch: UpdateTicketPatch): Promise<Ticket | null> {
-		const body: Record<string, string> = {};
-		for (const field of updateFields) {
-			// This backend ignores null PATCH values; empty strings clear optional text.
-			if (patch[field] !== undefined) body[field] = patch[field] ?? '';
-		}
-		const ticket = await apiFetch<ServerTicket | null>(
-			buildRoute(TICKET_BY_ID_ROUTE, { id }),
-			{
-				method: 'PATCH',
-				body: JSON.stringify(body)
-			},
-			true
-		);
-		if (!ticket) return null;
-		const pins = readPins();
-		const pin = pins[id];
-		if (pin && sameIdentity(pin, ticket, patch)) {
-			pins[id] = { ...pin, identity: pinIdentity(ticket) };
-			writePins(pins);
-		}
-		return decorate(ticket);
+	async claimTicket(id: IssueId): Promise<Ticket> {
+		const issueId = numericId(id);
+		await data(api.claimIssue(issueId, options));
+		return getTicket(issueId);
 	},
-	async claimTicket(id: string): Promise<Ticket | null> {
-		// Recheck stale lists. The current PATCH endpoint has no atomic claim condition.
-		const latest = await CampusFixAPI.getTicket(id);
-		if (!latest || !isOpenUnassigned(latest)) return latest;
-		return CampusFixAPI.updateTicket(id, { technician: DEMO_TECHNICIAN, status: 'Assigned' });
+	async releaseTicket(id: IssueId): Promise<Ticket> {
+		const issueId = numericId(id);
+		await data(api.releaseIssue(issueId, options));
+		return getTicket(issueId);
 	},
-	async deleteTicket(id: string): Promise<void> {
-		await apiFetch<void>(buildRoute(TICKET_BY_ID_ROUTE, { id }), { method: 'DELETE' });
-		removePin(id);
-		// Local cleanup must not report a successful server deletion as failed.
-		await clearTicketPhotos(id).catch(() => {});
+	async cancelTicket(id: IssueId): Promise<void> {
+		await data(api.cancelIssue(numericId(id), options));
 	},
-	getComments(ticketId: string): Promise<TicketComment[] | null> {
-		return apiFetch(buildRoute(TICKET_COMMENTS_ROUTE, { ticketId }), {}, true);
+	async deleteTicket(id: IssueId): Promise<void> {
+		await data(api.deleteIssue(numericId(id), options));
 	},
-	async addComment(
-		ticketId: string,
-		body: string,
-		author = 'Aneudys Garcia',
-		role = 'You'
-	): Promise<Ticket | null> {
-		const ticket = await apiFetch<ServerTicket | null>(
-			buildRoute(TICKET_COMMENTS_ROUTE, { ticketId }),
-			{
-				method: 'POST',
-				body: JSON.stringify({ body, author, role })
-			},
-			true
-		);
-		return ticket ? decorate(ticket) : null;
+	async getComments(id: IssueId): Promise<TicketComment[]> {
+		return (await getTicket(id)).comments;
 	},
-	updateComment(ticketId: string, commentId: number, body: string): Promise<TicketComment | null> {
-		return apiFetch(
-			buildRoute(TICKET_COMMENT_BY_ID_ROUTE, { ticketId, commentId }),
-			{
-				method: 'PATCH',
-				body: JSON.stringify({ body })
-			},
-			true
-		);
+	addComment,
+	async deleteComment(id: IssueId, commentId: number): Promise<void> {
+		await data(api.deleteIssueComment(numericId(id), commentId, options));
 	},
-	deleteComment(ticketId: string, commentId: number): Promise<void> {
-		return apiFetch(buildRoute(TICKET_COMMENT_BY_ID_ROUTE, { ticketId, commentId }), {
-			method: 'DELETE'
-		});
+	toggleUpvote(id: IssueId) {
+		return data(api.toggleUpvote(numericId(id), options));
 	},
-	async resetMockData(): Promise<{ message: string }> {
-		const result = await apiFetch<{ message: string }>(TICKET_RESET_ROUTE, { method: 'POST' });
-		await clearTicketPhotos().catch(() => {});
-		try {
-			localStorage.removeItem(PIN_KEY);
-		} catch {
-			/* Storage can be unavailable. */
-		}
+	getDepartments() {
+		return data(api.getDepartments(options));
+	},
+	async login(email: string, password: string) {
+		const result = await api.postApiAuthLogin({ email, password }, { useCookies: true }, options);
+		requireSuccess(result);
 		return result;
+	},
+	async register(email: string, password: string) {
+		const result = await api.postApiAuthRegister({ email, password }, options);
+		if (result.status === 400 && result.data?.errors) {
+			const errors = result.data.errors;
+			if (errors.DuplicateUserName || errors.DuplicateEmail)
+				throw new Error('An account already exists for this email. Log in to continue.');
+			const messages = Object.values(errors).flat().filter(Boolean);
+			if (messages.length) throw new Error(messages.join(' '));
+		}
+		requireSuccess(result);
+		return result;
+	},
+	async logout(): Promise<void> {
+		await data(api.logout(options));
 	}
 };

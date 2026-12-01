@@ -1,14 +1,38 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { DEMO_ROLES, type DemoRole } from '$lib/demo-access';
-  import { enterDemoRole } from '$lib/demo-session';
+  import { page } from '$app/state';
+  import { CampusFixAPI } from '$lib/api';
+  import { nextWorkspace } from '$lib/demo-access';
 
-  let role = $state<DemoRole>('Student');
+  let email = $state('');
+  let password = $state('');
+  let confirmation = $state('');
+  let error = $state('');
+  let submitting = $state(false);
 
-  function handleSubmit(event: SubmitEvent) {
+  async function handleSubmit(event: SubmitEvent) {
     event.preventDefault();
-
-    void enterDemoRole(role);
+    if (submitting) return;
+    error = '';
+    if (confirmation !== password) {
+      error = 'The passwords do not match.';
+      return;
+    }
+    let registered = false;
+    submitting = true;
+    try {
+      await CampusFixAPI.register(email.trim(), password);
+      registered = true;
+      await CampusFixAPI.login(email.trim(), password);
+      const next = nextWorkspace(page.url.searchParams.get('next'), page.url.origin);
+      await goto(next ?? resolve('/'), { replaceState: true, invalidateAll: true });
+    } catch (cause) {
+      error = registered ? 'Your account was created. Please log in to continue.'
+        : cause instanceof Error ? cause.message : 'Unable to create your account.';
+    } finally {
+      submitting = false;
+    }
   }
 </script>
 
@@ -52,41 +76,20 @@
       <div class="form-heading">
         <p class="form-eyebrow">GET STARTED</p>
         <h1 id="signup-title">Create your account</h1>
-        <p class="secondary-text">Sign up to use CampusFix.</p>
+        <p class="secondary-text">Create a student account to report and track maintenance issues.</p>
       </div>
 
-      <p class="notice-box auth-message">
-        Demo mode: choose a role to explore its dashboard. The other fields can
-        contain anything or be left blank. No account is created.
-      </p>
+      {#if error}<p class="notice-box auth-message" role="alert">{error}</p>{/if}
 
-      <form onsubmit={handleSubmit} novalidate>
+      <form onsubmit={handleSubmit} aria-busy={submitting}>
         <div class="form-grid">
-          <div class="field-block">
-            <label class="field-label" for="name">Full name</label>
-            <input
-              id="name"
-              name="name"
-              type="text"
-              autocomplete="name"
-              placeholder="Your full name"
-            />
-          </div>
-
-          <div class="field-block">
-            <label class="field-label" for="role">I am a</label>
-            <select id="role" name="role" bind:value={role}>
-              {#each DEMO_ROLES as option (option)}
-                <option value={option}>{option}</option>
-              {/each}
-            </select>
-          </div>
-
           <div class="field-block full-width">
             <label class="field-label" for="email">Email address</label>
             <input
               id="email"
               name="email"
+              required
+              bind:value={email}
               type="email"
               autocomplete="email"
               placeholder="you@example.edu"
@@ -98,10 +101,14 @@
             <input
               id="password"
               name="password"
+              required
+              bind:value={password}
               type="password"
               autocomplete="new-password"
-              placeholder="Any password for this demo"
+              aria-describedby="password-guidance"
+              placeholder="Choose a password"
             />
+            <small id="password-guidance">Use at least 6 characters, including an uppercase letter, a lowercase letter, a number, and a symbol.</small>
           </div>
 
           <div class="field-block full-width">
@@ -111,6 +118,8 @@
             <input
               id="confirm-password"
               name="confirm-password"
+              required
+              bind:value={confirmation}
               type="password"
               autocomplete="new-password"
               placeholder="Enter it again"
@@ -118,15 +127,15 @@
           </div>
         </div>
 
-        <button class="btn-primary signup-button" type="submit">
-          Continue to dashboard
+        <button class="btn-primary signup-button" type="submit" disabled={submitting}>
+          {submitting ? 'Creating account…' : 'Create account'}
         </button>
       </form>
 
       <div class="auth-links">
         <p>
           Already have an account?
-          <a href={resolve('/login')}>Log in</a>
+          <a href={resolve('/login') + page.url.search}>Log in</a>
         </p>
 
         <p>
@@ -337,8 +346,7 @@
     font-weight: 600;
   }
 
-  .field-block input,
-  .field-block select {
+  .field-block input {
     box-sizing: border-box;
     width: 100%;
     min-height: 48px;
@@ -355,8 +363,7 @@
     color: #8a948e;
   }
 
-  .field-block input:focus,
-  .field-block select:focus {
+  .field-block input:focus {
     border-color: #168a78;
     outline: none;
     box-shadow: 0 0 0 3px rgba(22, 138, 120, 0.14);

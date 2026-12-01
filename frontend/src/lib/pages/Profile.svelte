@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { page } from '$app/state';
 	import { CampusFixAPI, type Ticket } from '../api';
 	import { onMount } from 'svelte';
-	import { enterDemoRole } from '$lib/demo-session';
+	import { logout } from '$lib/demo-session';
 	let { notify }: { notify: (text: string) => void } = $props();
 	let tickets = $state<Ticket[]>([]);
 	let loading = $state(true);
@@ -14,7 +15,7 @@
 	);
 	onMount(async () => {
 		try {
-			tickets = await CampusFixAPI.getTickets();
+			tickets = (await CampusFixAPI.getTickets()).filter((ticket) => ticket.reporterId === page.data.profile?.id);
 		} catch {
 			error = 'Unable to load your ticket statistics. Please refresh and try again.';
 		} finally {
@@ -24,10 +25,10 @@
 </script>
 
 <div style="display:flex;align-items:center;gap:14px;margin-bottom:22px;">
-	<div class="profile-avatar">AG</div>
+	<div class="profile-avatar">{page.data.initials}</div>
 	<div>
-		<div class="headline" style="font-size:19px;">Aneudys Garcia</div>
-		<div class="muted" style="font-size:12px;">garca18@farmingdale.edu · Student</div>
+		<div class="headline" style="font-size:19px;">{page.data.displayName}</div>
+		<div class="muted" style="font-size:12px;">{page.data.profile?.email} · {page.data.role}</div>
 	</div>
 </div>
 {#if loading}<div class="empty-state" role="status">Loading ticket statistics…</div>
@@ -48,13 +49,9 @@
 	</div>{/if}
 <h2 class="section-title">Account details</h2>
 <div style="margin-bottom:22px;">
-	{#each [['Full name', 'Aneudys Garcia'], ['Email', 'garca18@farmingdale.edu'], ['Role', 'Student'], ['Member since', 'Jan 2026']] as [label, value] (label)}
+	{#each [['Name', page.data.displayName], ['Email', page.data.profile?.email], ['Role', page.data.role], ['Member since', new Date(page.data.profile?.createdAt).toLocaleDateString()]] as [label, value] (label)}
 		<div class="profile-row"><span class="secondary-text">{label}</span><span>{value}</span></div>
 	{/each}
 </div>
-<button
-	class="btn-secondary"
-	style="margin-bottom:8px;"
-	onclick={() => notify('Not wired to a backend in this preview')}>Edit profile</button
->
-<button class="btn-text-danger" type="button" onclick={() => enterDemoRole(null)}>Log out</button>
+
+<button class="btn-text-danger" type="button" onclick={() => logout(notify)}>Log out</button>

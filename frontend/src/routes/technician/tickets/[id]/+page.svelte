@@ -5,7 +5,6 @@
 	import { resolve } from '$app/paths';
 	import {
 		CampusFixAPI,
-		DEMO_TECHNICIAN as technicianName,
 		isOpenUnassigned,
 		type Ticket
 	} from '$lib/api';
@@ -33,7 +32,7 @@
 	);
 
 	function showTicket(found: Ticket | null) {
-		if (!found || (found.technician !== technicianName && !isOpenUnassigned(found))) {
+		if (!found || (found.technicianId !== page.data.profile?.id && !isOpenUnassigned(found))) {
 			ticket = null;
 			error = 'This ticket is no longer available to you.';
 			return;
@@ -55,16 +54,21 @@
 
 	async function claimTicket() {
 		if (!ticket || !available || busy) return;
-		const id = ticket.id;
+		const id = page.params.id ?? ticket.id;
 		actionError = '';
 		busy = true;
 		try {
 			const latest = await CampusFixAPI.claimTicket(id);
 			if (page.params.id !== id) return;
 			showTicket(latest);
-			if (latest?.technician === technicianName) notify('Assigned to you');
+			if (latest?.technicianId === page.data.profile?.id) notify('Assigned to you');
 		} catch {
-			actionError = 'Unable to claim this ticket. Please try again.';
+			actionError = 'Unable to claim this ticket. Refresh to check its current assignment.';
+			try {
+				showTicket(await CampusFixAPI.getTicket(id));
+			} catch {
+				// Keep the original error if the refreshed ticket is also unavailable.
+			}
 		} finally {
 			busy = false;
 		}
@@ -73,7 +77,7 @@
 	async function currentTicket() {
 		const current = await CampusFixAPI.getTicket(page.params.id ?? '');
 
-		if (!current || current.technician !== technicianName) {
+		if (!current || current.technicianId !== page.data.profile?.id) {
 			throw new Error('Assignment changed');
 		}
 
@@ -133,12 +137,7 @@
 		busy = true;
 		try {
 			const current = await currentTicket();
-			const updated = await CampusFixAPI.addComment(
-				current.id,
-				comment.trim(),
-				technicianName,
-				'Technician'
-			);
+			const updated = await CampusFixAPI.addComment(current.id, comment.trim());
 
 			if (!updated) throw new Error('Ticket missing');
 
@@ -177,15 +176,10 @@
 			if (
 				!current.comments.some(
 					(item) =>
-						item.author === technicianName && item.role === 'Technician' && item.body === body
+						item.userId === page.data.profile?.id && item.body === body
 				)
 			) {
-				const withNotes = await CampusFixAPI.addComment(
-					current.id,
-					body,
-					technicianName,
-					'Technician'
-				);
+				const withNotes = await CampusFixAPI.addComment(current.id, body);
 				if (!withNotes) throw new Error('Ticket missing');
 			}
 			const updated = await CampusFixAPI.updateTicket(current.id, { status: 'Resolved' });
@@ -275,6 +269,12 @@
 					{ticket.description || 'No description provided.'}
 				</p>
 				<TicketPhotos {ticket} />
+				{#if ticket.location}
+					<h3 class="section-title">Reported map pin</h3>
+					<a href={'https://www.openstreetmap.org/?mlat=' + ticket.location.latitude + '&mlon=' + ticket.location.longitude + '#map=19/' + ticket.location.latitude + '/' + ticket.location.longitude}>
+						{ticket.location.latitude}, {ticket.location.longitude}
+					</a>
+				{/if}
 
 				{#if ticket.completionNotes}
 					<h3 class="section-title">Completion notes</h3>
@@ -289,7 +289,7 @@
 
 				<dl class="field-block technician-field">
 					<dt>Technician</dt>
-					<dd>{available ? 'Unassigned' : technicianName + ' (you)'}</dd>
+					<dd>{available ? 'Unassigned' : page.data.displayName + ' (you)'}</dd>
 				</dl>
 				{#if available}
 					<button class="btn-primary" type="button" disabled={busy} onclick={claimTicket}>
@@ -372,11 +372,11 @@
 			<h2 id="comments-title" class="section-title">Comments and updates</h2>
 
 			{#each ticket.comments || [] as item, index (item.id ?? index)}
-				<div class="comment" class:mine={item.author === technicianName}>
+				<div class="comment" class:mine={item.userId === page.data.profile?.id}>
 					<div class="who">
 						<span class="name">{item.author}</span>
 						<span class="when">
-							{item.role === 'You' ? 'Reporter' : item.role} · {item.when}
+							{item.role} · {item.when}
 						</span>
 					</div>
 					<div class="body comment-body">{item.body}</div>

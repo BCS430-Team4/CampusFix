@@ -1,0 +1,120 @@
+# CampusFix — Taskfile
+# Install Task: https://taskfile.dev/installation/
+# Usage: task <name>   |   task --list
+
+version: "3"
+
+vars:
+  SERVER_PROJECT: CampusFix.Server/CampusFix.Server.csproj
+  APPHOST_PROJECT: CampusFix.AppHost/CampusFix.AppHost.csproj
+  FRONTEND_DIR: frontend
+
+tasks:
+
+  # ── Dev ──────────────────────────────────────────────────────────────────────
+
+  dev:
+    desc: "Start full stack via Aspire (AppHost)"
+    cmd: dotnet run --project {{.APPHOST_PROJECT}}
+
+  dev:server:
+    desc: "Run only the ASP.NET server (no Aspire orchestration)"
+    cmd: dotnet run --project {{.SERVER_PROJECT}}
+
+  dev:frontend:
+    desc: "Run only the SvelteKit dev server"
+    dir: "{{.FRONTEND_DIR}}"
+    cmd: npm run dev
+
+  # ── Build ─────────────────────────────────────────────────────────────────────
+
+  build:
+    desc: "Build everything (server + frontend)"
+    deps: [build:server, build:frontend]
+
+  build:server:
+    desc: "Build the ASP.NET Core server"
+    cmd: dotnet build {{.SERVER_PROJECT}} -c Release
+
+  build:frontend:
+    desc: "Build the SvelteKit frontend (outputs to frontend/dist/)"
+    dir: "{{.FRONTEND_DIR}}"
+    cmd: npm run build
+
+  build:docker:
+    desc: "Build the production Docker image (single container)"
+    cmd: docker compose build server
+
+  # ── Code generation ───────────────────────────────────────────────────────────
+
+  gen:
+    desc: "Export OpenAPI spec then regenerate the Orval API client"
+    cmds:
+      - task: gen:openapi
+      - task: gen:orval
+
+  gen:openapi:
+    desc: "Run the server in export mode to write openapi.json"
+    cmds:
+      - dotnet run --project {{.SERVER_PROJECT}} -- --export-openapi
+      - node -e "require('node:fs').copyFileSync('CampusFix.Server/openapi.json','openapi.json')"
+
+  gen:orval:
+    desc: "Regenerate frontend/src/lib/api/generated.ts from openapi.json"
+    dir: "{{.FRONTEND_DIR}}"
+    cmd: npm run gen:api
+
+  # ── Database / EF Core ────────────────────────────────────────────────────────
+
+  db:migrate:
+    desc: "Apply all pending EF Core migrations to the dev database"
+    cmd: dotnet ef database update --project {{.SERVER_PROJECT}}
+
+  db:add:
+    desc: "Add a new EF Core migration  (usage: task db:add -- MyMigrationName)"
+    cmd: dotnet ef migrations add {{.CLI_ARGS}} --project {{.SERVER_PROJECT}}
+
+  db:remove:
+    desc: "Remove the last EF Core migration (must not be applied yet)"
+    cmd: dotnet ef migrations remove --project {{.SERVER_PROJECT}}
+
+  db:reset:
+    desc: "Drop and recreate the dev database, then re-apply all migrations"
+    cmds:
+      - dotnet ef database drop --force --project {{.SERVER_PROJECT}}
+      - dotnet ef database update --project {{.SERVER_PROJECT}}
+
+  # ── Quality ───────────────────────────────────────────────────────────────────
+
+  check:
+    desc: "Run svelte-check (TypeScript + Svelte type errors)"
+    dir: "{{.FRONTEND_DIR}}"
+    cmd: npm run check
+
+  lint:
+    desc: "Run ESLint + Prettier check on the frontend"
+    dir: "{{.FRONTEND_DIR}}"
+    cmd: npm run lint
+
+  format:
+    desc: "Auto-format frontend files with Prettier"
+    dir: "{{.FRONTEND_DIR}}"
+    cmd: npm run format
+
+  # ── Docker Compose ────────────────────────────────────────────────────────────
+
+  docker:up:
+    desc: "Start all production services in the background"
+    cmd: docker compose up -d --build
+
+  docker:down:
+    desc: "Stop all production services"
+    cmd: docker compose down
+
+  docker:logs:
+    desc: "Tail logs from all services (Ctrl-C to stop)"
+    cmd: docker compose logs -f
+
+  docker:reset:
+    desc: "Tear down containers AND volumes (destructive — wipes all data)"
+    cmd: docker compose down -v

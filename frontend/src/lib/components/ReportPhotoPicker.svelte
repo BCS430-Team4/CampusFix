@@ -90,7 +90,7 @@
 	/>
 </div>
 <p id="photo-storage">
-	Photos are saved in this browser. Staff can view them here when they open the ticket.
+	Photos are attached to your ticket so staff can see what needs repair.
 </p>
 {#if errors.length}<div class="field-error" role="alert">{errors.join(' ')}</div>{/if}
 {#if previews.length}

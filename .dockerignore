@@ -1,0 +1,8 @@
+.git
+**/bin
+**/obj
+**/node_modules
+**/.svelte-kit
+**/dist
+**/.env
+**/.env.local

@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
+  import { assignedTechnicians } from '$lib/admin-tickets';
   import { CampusFixAPI, type Ticket } from '$lib/api';
   import { CATEGORIES, STATUS_COLOR } from '$lib/shared.js';
 
@@ -40,14 +41,7 @@
 
   let completedCount = $derived(completed.length);
 
-  // Unique technicians with completed tickets
-  let technicians = $derived(
-    [...new Set(
-      completed
-        .map(ticket => ticket.technician)
-        .filter((name): name is string => !!name)
-    )].sort()
-  );
+  let technicians = $derived(assignedTechnicians(completed));
 
   // Parse completion dates safely
   function completionTime(ticket: Ticket) {
@@ -111,8 +105,8 @@
       const matchesTechnician =
         technician === 'All' ||
         (technician === 'Unassigned'
-          ? !ticket.technician
-          : ticket.technician === technician);
+          ? !ticket.technicianId
+          : ticket.technicianId === technician);
 
       return (
         matchesSearch &&
@@ -308,8 +302,8 @@
               Unassigned
             </option>
 
-            {#each technicians as name (name)}
-              <option value={name}>{name}</option>
+            {#each technicians as entry (entry.id)}
+              <option value={entry.id}>{entry.name}</option>
             {/each}
           </select>
         </div>
@@ -409,7 +403,7 @@
               Assigned technician
             </span>
 
-            <span class:unassigned={!ticket.technician}>
+            <span class:unassigned={!ticket.technicianId}>
               {ticket.technician || 'Not assigned'}
             </span>
           </div>

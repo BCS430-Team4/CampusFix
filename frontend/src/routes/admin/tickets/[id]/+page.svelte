@@ -2,15 +2,15 @@
 	import { page } from '$app/state';
 	import TicketPhotos from '$lib/components/TicketPhotos.svelte';
 	import { resolve } from '$app/paths';
-	import { CampusFixAPI, type Ticket } from '$lib/api';
+	import { CampusFixAPI, type Technician, type Ticket } from '$lib/api';
 	import {
 		buildAdminTicketPatch,
-		DEMO_TECHNICIANS,
 		TICKET_URGENCY_LEVELS,
 		type AdminTicketChanges
 	} from '$lib/admin-tickets';
 	import { STATUS_COLOR } from '$lib/shared.js';
 
+	let directory = $state<Technician[]>([]);
 	let ticket = $state<Ticket | null>(null);
 	let loading = $state(true);
 	let loadError = $state('');
@@ -26,7 +26,7 @@
 	let urgency = $state('');
 	let finished = $derived(!!ticket && ['Resolved', 'Closed'].includes(ticket.status));
 	let hasChanges = $derived(
-		!!ticket && (technician !== (ticket.technician || '') || urgency !== (ticket.priority || ''))
+		!!ticket && (technician !== (ticket.technicianId || '') || urgency !== (ticket.priority || ''))
 	);
 	let colors = $derived(
 		STATUS_COLOR[(ticket?.status ?? 'Open') as keyof typeof STATUS_COLOR] || STATUS_COLOR.Open
@@ -34,7 +34,7 @@
 
 	function showTicket(found: Ticket) {
 		ticket = found;
-		technician = found.technician || '';
+		technician = found.technicianId || '';
 		urgency = found.priority || '';
 	}
 
@@ -51,8 +51,9 @@
 		loadError = '';
 		saveError = '';
 		savedMessage = '';
-		CampusFixAPI.getTicket(id)
-			.then((found) => {
+		Promise.all([CampusFixAPI.getTicket(id), CampusFixAPI.getTechnicians()])
+			.then(([found, technicians]) => {
+				if (active) directory = technicians;
 				if (active && found) showTicket(found);
 			})
 			.catch(() => {
@@ -75,9 +76,9 @@
 	async function saveChanges(event: SubmitEvent) {
 		event.preventDefault();
 		if (!ticket || busy || finished || !hasChanges) return;
-		const id = ticket.id;
+		const id = page.params.id ?? ticket.id;
 		const changes: AdminTicketChanges = {};
-		if (technician !== (ticket.technician || '')) changes.technician = technician || null;
+		if (technician !== (ticket.technicianId || '')) changes.technicianId = technician || null;
 		if (urgency !== (ticket.priority || '')) changes.priority = urgency || null;
 		pending = 'assignment';
 		saveError = '';
@@ -91,7 +92,7 @@
 				ticket = null;
 				return;
 			}
-			const patch = buildAdminTicketPatch(current, changes);
+			const patch = buildAdminTicketPatch(current, changes, directory);
 			const saved = Object.keys(patch).length
 				? await CampusFixAPI.updateTicket(id, patch)
 				: current;
@@ -117,7 +118,7 @@
 
 	async function closeTicket() {
 		if (!ticket || busy || ticket.status === 'Closed') return;
-		const id = ticket.id;
+		const id = page.params.id ?? ticket.id;
 		const question = hasChanges
 			? `Close ${id} and discard unsaved assignment and urgency changes?`
 			: `Close ticket ${id}?`;
@@ -145,23 +146,18 @@
 		event.preventDefault();
 		const body = commentDraft.trim();
 		if (!ticket || busy || !body) return;
-		const id = ticket.id;
-		const editedTechnician = technician !== (ticket.technician || '');
+		const id = page.params.id ?? ticket.id;
+		const editedTechnician = technician !== (ticket.technicianId || '');
 		const editedUrgency = urgency !== (ticket.priority || '');
 		pending = 'comment';
 		commentError = '';
 		commentMessage = '';
 		try {
-			const updated = await CampusFixAPI.addComment(
-				id,
-				body,
-				'Campus Administrator',
-				'Administrator'
-			);
+			const updated = await CampusFixAPI.addComment(id, body);
 			if (page.params.id !== id) return;
 			ticket = updated;
 			if (updated) {
-				if (!editedTechnician || finished) technician = updated.technician || '';
+				if (!editedTechnician || finished) technician = updated.technicianId || '';
 				if (!editedUrgency || finished) urgency = updated.priority || '';
 				commentDraft = '';
 				commentMessage = 'Comment posted.';
@@ -240,11 +236,10 @@
 				<TicketPhotos {ticket} />
 				{#if ticket.location}
 					<div class="local-location">
-						<h3 class="subheading">Estimated map location</h3>
-						<p>{ticket.location.latitude.toFixed(6)}, {ticket.location.longitude.toFixed(6)}</p>
-						<p class="secondary-text">
-							This pin is stored only in this browser and isn't shared with technicians yet.
-						</p>
+						<h3 class="subheading">Reported map pin</h3>
+						<a href={'https://www.openstreetmap.org/?mlat=' + ticket.location.latitude + '&mlon=' + ticket.location.longitude + '#map=19/' + ticket.location.latitude + '/' + ticket.location.longitude}>
+							{ticket.location.latitude}, {ticket.location.longitude}
+						</a>
 					</div>
 				{/if}
 				{#if ticket.completionNotes}
@@ -272,18 +267,13 @@
 							<select
 								id="admin-technician"
 								bind:value={technician}
-								aria-describedby="technician-help"
 							>
 								<option value="">Unassigned</option>
-								{#each DEMO_TECHNICIANS as name (name)}<option value={name}>{name}</option>{/each}
-								{#if ticket.technician && !DEMO_TECHNICIANS.includes(ticket.technician)}
-									<option value={ticket.technician}>{ticket.technician} (currently assigned)</option
-									>
+								{#each directory as entry (entry.id)}<option value={entry.id}>{entry.name}</option>{/each}
+								{#if ticket.technicianId && !directory.some((entry) => entry.id === ticket?.technicianId)}
+									<option value={ticket.technicianId}>{ticket.technician || ticket.technicianId} (currently assigned)</option>
 								{/if}
 							</select>
-							<p id="technician-help" class="field-help">
-								J. Delgado is the demo technician available right now.
-							</p>
 						</div>
 						<div class="field-block">
 							<label class="field-label" for="admin-urgency">Urgency</label>

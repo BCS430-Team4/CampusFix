@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEMO_DASHBOARDS, DEMO_ROLES, demoRedirect } from '../src/lib/demo-access.ts';
+import { DASHBOARDS, workspaceRedirect } from '../src/lib/demo-access.ts';
 
 const workspaces = {
 	Student: ['/student', '/my-tickets', '/map', '/report', '/profile', '/tickets/[id]'],
@@ -23,21 +23,21 @@ const workspaces = {
 	]
 };
 
-for (const owner of DEMO_ROLES) {
-	test(`${owner} screens require the matching demo role`, () => {
+for (const owner of Object.keys(DASHBOARDS)) {
+	test(`${owner} screens require the matching account role`, () => {
 		for (const route of workspaces[owner]) {
-			assert.equal(demoRedirect(route, null), '/login');
-			for (const role of DEMO_ROLES) {
-				assert.equal(demoRedirect(route, role), role === owner ? null : DEMO_DASHBOARDS[role]);
+			assert.equal(workspaceRedirect(route, null), '/login');
+			for (const role of Object.keys(DASHBOARDS)) {
+				assert.equal(workspaceRedirect(route, role), role === owner ? null : DASHBOARDS[role]);
 			}
 		}
 	});
 }
 
-test('public role selection is available after logout and returns active sessions home', () => {
+test('public sign-in is available after logout and returns active sessions home', () => {
 	for (const route of ['/login', '/signup']) {
-		assert.equal(demoRedirect(route, null), null);
-		for (const role of DEMO_ROLES) assert.equal(demoRedirect(route, role), DEMO_DASHBOARDS[role]);
+		assert.equal(workspaceRedirect(route, null), null);
+		for (const role of Object.keys(DASHBOARDS)) assert.equal(workspaceRedirect(route, role), DASHBOARDS[role]);
 	}
-	assert.equal(demoRedirect('/request-access', null), null);
+	assert.equal(workspaceRedirect('/request-access', null), null);
 });

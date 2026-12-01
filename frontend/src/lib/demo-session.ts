@@ -1,29 +1,12 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import { DEMO_DASHBOARDS, DEMO_ROLES, type DemoRole } from './demo-access';
+import { CampusFixAPI } from '$lib/api';
 
-const sessionKey = 'campusfix_demo_role';
-let memoryRole: DemoRole | null = null;
-
-export function readDemoRole(): DemoRole | null {
+export async function logout(notify: (message: string) => void) {
 	try {
-		const stored = sessionStorage.getItem(sessionKey);
-		return DEMO_ROLES.find((role) => role === stored) ?? null;
+		await CampusFixAPI.logout();
+		await goto(resolve('/login'), { replaceState: true, invalidateAll: true });
 	} catch {
-		return memoryRole;
+		notify('Unable to log out. Please try again.');
 	}
-}
-
-export function enterDemoRole(role: DemoRole | null) {
-	memoryRole = role;
-	try {
-		if (role) sessionStorage.setItem(sessionKey, role);
-		else sessionStorage.removeItem(sessionKey);
-	} catch {
-		// The current page can still navigate if browser storage is unavailable.
-	}
-	return goto(resolve(role ? DEMO_DASHBOARDS[role] : '/login'), {
-		replaceState: true,
-		invalidateAll: true
-	});
 }

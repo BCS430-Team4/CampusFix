@@ -2,7 +2,7 @@
   import { resolve } from '$app/paths';
   import type { Ticket } from '$lib/api';
   import { STATUS_COLOR } from '../shared.js';
-  let { ticket }: { ticket: Ticket } = $props();
+  let { ticket }: { ticket: Pick<Ticket, 'id' | 'title' | 'status' | 'building' | 'room'> } = $props();
   let color = $derived((STATUS_COLOR[ticket.status as keyof typeof STATUS_COLOR] || STATUS_COLOR.Open)[0]);
 </script>
 

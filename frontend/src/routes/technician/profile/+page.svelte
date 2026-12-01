@@ -1,14 +1,15 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+  import { page } from '$app/state';
+	import { onMount, getContext } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { enterDemoRole } from '$lib/demo-session';
+	import { logout } from '$lib/demo-session';
 	import { CampusFixAPI, type Ticket } from '$lib/api';
 
-	const technicianName = 'J. Delgado';
+	const notify = getContext<(message: string) => void>('notify');
 	let tickets = $state<Ticket[]>([]);
 	let loading = $state(true);
 	let error = $state('');
-	let assigned = $derived(tickets.filter((ticket) => ticket.technician === technicianName));
+	let assigned = $derived(tickets.filter((ticket) => ticket.technicianId === page.data.profile?.id));
 	let active = $derived(
 		assigned.filter((ticket) => ['Open', 'Assigned', 'In progress'].includes(ticket.status))
 	);
@@ -21,7 +22,7 @@
 		{ label: 'High priority', value: active.filter((ticket) => ticket.priority === 'High').length },
 		{
 			label: 'Resolved tickets',
-			value: assigned.filter((ticket) => ticket.status === 'Resolved').length
+			value: assigned.filter((ticket) => ['Resolved', 'Closed'].includes(ticket.status)).length
 		}
 	]);
 
@@ -41,11 +42,11 @@
 <main class="content technician-profile">
 	<h1 class="headline">Technician profile</h1>
 	<section class="profile-card" aria-labelledby="technician-name">
-		<div class="profile-avatar" aria-hidden="true">JD</div>
+		<div class="profile-avatar" aria-hidden="true">{page.data.initials}</div>
 		<div>
-			<h2 id="technician-name" class="headline">{technicianName}</h2>
-			<p class="secondary-text">Technician</p>
-			<p class="secondary-text">Demo profile. Account information is not connected yet.</p>
+			<h2 id="technician-name" class="headline">{page.data.displayName}</h2>
+			<p class="secondary-text">{page.data.role}</p>
+			<p class="secondary-text">{page.data.profile?.email}</p>
 		</div>
 	</section>
 	<section aria-labelledby="workload-title">
@@ -69,7 +70,7 @@
 		<a href={resolve('/technician/assigned')}>View assigned tickets</a>
 		<a href={resolve('/technician/completed')}>View completed tickets</a>
 	</nav>
-	<button class="btn-text-danger" type="button" onclick={() => enterDemoRole(null)}>Log out</button>
+	<button class="btn-text-danger" type="button" onclick={() => logout(notify)}>Log out</button>
 </main>
 
 <style>

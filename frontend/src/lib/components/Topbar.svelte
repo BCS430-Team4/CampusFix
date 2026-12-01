@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { resolve } from '$app/paths';
-  let { title = '', idLabel = '', backHref = '/student' }: { title?: string; idLabel?: string; backHref?: '/student' | '/my-tickets' } = $props();
+  let { title = '', idLabel = '', backHref = '/student' }: { title?: string; idLabel?: string; backHref?: '/student' | '/my-tickets' | '/map' } = $props();
 </script>
 
 <header class="topbar">
@@ -15,7 +16,7 @@
   {:else}
     <div class="row">
       <a class="brand headline" href={resolve('/student')}>CampusFix</a>
-      <div class="topbar-right"><span class="pill-role">Student</span><a class="avatar" href={resolve('/profile')} aria-label="Open profile">AG</a></div>
+      <div class="topbar-right"><span class="pill-role">{page.data.role}</span><a class="avatar" href={resolve('/profile')} aria-label="Open profile">{page.data.initials}</a></div>
     </div>
   {/if}
 </header>

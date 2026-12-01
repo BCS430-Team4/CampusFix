@@ -1,0 +1,149 @@
+# CampusFix — Production Docker Compose
+# Domain: campusfix.app  |  Reverse proxy: Traefik v3
+#
+# 1. Copy .env.example → .env and fill in secrets
+# 2. docker compose up -d
+
+networks:
+  proxy:
+    name: campusfix-proxy
+  internal:       # Postgres + MinIO — not exposed to Traefik
+
+volumes:
+  postgres_data:
+  minio_data:
+  traefik_certs:  # Let's Encrypt ACME storage
+
+services:
+
+  # ── Traefik ──────────────────────────────────────────────────────────────────
+  traefik:
+    image: traefik:v3
+    container_name: traefik
+    restart: unless-stopped
+    command:
+      # API / dashboard (disable in prod or protect with BasicAuth)
+      - --api.dashboard=false
+
+      # Docker provider
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=campusfix-proxy
+
+      # Entrypoints
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+
+      # HTTP → HTTPS global redirect
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+
+      # Let's Encrypt (ACME via HTTP-01)
+      - --certificatesresolvers.letsencrypt.acme.httpchallenge=true
+      - --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web
+      - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL}
+      - --certificatesresolvers.letsencrypt.acme.storage=/certs/acme.json
+
+      # Logging
+      - --log.level=WARN
+      - --accesslog=true
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - traefik_certs:/certs
+    networks:
+      - proxy
+
+  # ── PostgreSQL ────────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:17-alpine
+    container_name: campusfix-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      retries: 5
+      start_period: 20s
+
+  # ── Silo (pgsty/silo — community MinIO fork, S3-compatible) ──────────────────
+  silo:
+    image: pgsty/silo:latest
+    container_name: campusfix-silo
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      SILO_ROOT_USER: ${SILO_ROOT_USER}
+      SILO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD}
+      MINIO_ROOT_USER: ${SILO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD}
+    volumes:
+      - minio_data:/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/ready"]
+      interval: 30s
+      retries: 3
+      start_period: 20s
+
+  # ── CampusFix Server (ASP.NET Core + static SvelteKit SPA) ───────────────────
+  server:
+    build:
+      context: .                            # repo root (needs frontend/ + CampusFix.Server/)
+      dockerfile: CampusFix.Server/Dockerfile
+    container_name: campusfix-server
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+
+      # Postgres connection string — matches the Aspire resource name used in code
+      ConnectionStrings__campusfix-dev: >-
+        Host=postgres;Port=5432;Database=${POSTGRES_DB};
+        Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};
+        Include Error Detail=true
+
+      # MinIO / S3 endpoint — matches the Aspire minio connection string key
+      ConnectionStrings__minio: >-
+        Endpoint=http://silo:9000/;AccessKey=${SILO_ROOT_USER};
+        SecretKey=${SILO_ROOT_PASSWORD}
+
+      # Default admin account seeded on first run (see DbInitializer)
+      Seed__AdminEmail: ${ADMIN_EMAIL}
+      Seed__AdminPassword: ${ADMIN_PASSWORD}
+      Seed__AdminFirstName: ${ADMIN_FIRST_NAME}
+      Seed__AdminLastName: ${ADMIN_LAST_NAME}
+
+      # Data protection key persistence (optional but recommended in prod)
+      # Mount a volume to /app/.keys if you want persistent cookie encryption keys
+      # ASPNETCORE_DataProtection__KeysPath: /app/.keys
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      silo:
+        condition: service_healthy
+    networks:
+      - proxy
+      - internal
+    labels:
+      - "traefik.enable=true"
+
+      # ── HTTPS router (campusfix.app) ──────────────────────────────────────
+      - "traefik.http.routers.campusfix.rule=Host(`campusfix.app`)"
+      - "traefik.http.routers.campusfix.entrypoints=websecure"
+      - "traefik.http.routers.campusfix.tls=true"
+      - "traefik.http.routers.campusfix.tls.certresolver=letsencrypt"
+
+      # ── Service (internal port) ───────────────────────────────────────────
+      - "traefik.http.services.campusfix.loadbalancer.server.port=8080"

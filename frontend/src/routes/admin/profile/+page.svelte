@@ -1,17 +1,11 @@
 
 <script lang="ts">
-  import { enterDemoRole } from '$lib/demo-session';
-  import { onMount } from 'svelte';
+  import { page } from '$app/state';
+  import { logout } from '$lib/demo-session';
+  import { onMount, getContext } from 'svelte';
   import { CampusFixAPI, type Ticket } from '$lib/api';
 
-  // Placeholder administrator information.
-  // Replace with authenticated user data later.
-  const admin = {
-    name: 'Campus Administrator',
-    email: 'Not configured',
-    role: 'Administrator',
-    initials: 'AD'
-  };
+  const notify = getContext<(message: string) => void>('notify');
 
   let tickets = $state<Ticket[]>([]);
   let loading = $state(true);
@@ -38,7 +32,7 @@
     tickets.filter(ticket =>
       ['Open', 'Assigned', 'In progress']
         .includes(ticket.status) &&
-      !ticket.technician
+      !ticket.technicianId
     ).length
   );
 
@@ -80,16 +74,16 @@
 
     <div class="profile-header">
       <div class="profile-avatar">
-        {admin.initials}
+        {page.data.initials}
       </div>
 
       <div class="profile-info">
-        <h2 class="headline">{admin.name}</h2>
+        <h2 class="headline">{page.data.displayName}</h2>
 
-        <p class="secondary-text">{admin.email}</p>
+        <p class="secondary-text">{page.data.profile?.email}</p>
 
         <span class="role-badge">
-          {admin.role}
+          {page.data.role}
         </span>
       </div>
     </div>
@@ -150,23 +144,23 @@
 
       <div class="profile-row">
         <span class="secondary-text">Full name</span>
-        <span>{admin.name}</span>
+        <span>{page.data.displayName}</span>
       </div>
 
       <div class="profile-row">
         <span class="secondary-text">Email</span>
-        <span>{admin.email}</span>
+        <span>{page.data.profile?.email}</span>
       </div>
 
       <div class="profile-row">
         <span class="secondary-text">Role</span>
-        <span>{admin.role}</span>
+        <span>{page.data.role}</span>
       </div>
 
       <div class="profile-row">
         <span class="secondary-text">Account status</span>
         <span class="secondary-text">
-          Authentication not connected
+          Signed in
         </span>
       </div>
 
@@ -178,22 +172,10 @@
 
     <h2 class="section-title">Account management</h2>
 
-    <p class="secondary-text account-note">
-      Profile editing will be available after authentication is integrated.
-    </p>
-
-    <button
-      class="btn-secondary"
-      type="button"
-      disabled
-    >
-      Edit Profile
-    </button>
-
     <button
       class="btn-text-danger"
       type="button"
-      onclick={() => enterDemoRole(null)}
+      onclick={() => logout(notify)}
     >
       Log Out
     </button>
@@ -327,11 +309,6 @@
     max-width: 400px;
   }
 
-  .account-note {
-    font-size: 12px;
-    line-height: 1.5;
-    margin-bottom: 14px;
-  }
 
   .account-actions button {
     width: 100%;
