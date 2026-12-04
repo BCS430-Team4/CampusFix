@@ -112,6 +112,10 @@
           Staff member?
           <a href={resolve('/request-access')}>Request staff access</a>
         </p>
+        <p>
+          Forgot your password?
+          <a href={resolve('/reset-password')}>Reset it.</a>
+        </p>
       </div>
     </div>
   </section>

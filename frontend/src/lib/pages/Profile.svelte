@@ -54,4 +54,6 @@
 	{/each}
 </div>
 
+
 <button class="btn-text-danger" type="button" onclick={() => logout(notify)}>Log out</button>
+<a class="btn-text-recovery" href="/recovery-code">Manage recovery code</a>

@@ -20,7 +20,7 @@ export function sessionIdentity(profile: UserProfileDto | null) {
 }
 
 export function workspaceRole(routeId: string | null): WorkspaceRole | null {
-	if (!routeId || ['/', '/login', '/signup', '/request-access'].includes(routeId)) return null;
+	if (!routeId || ['/', '/login', '/signup', '/request-access', '/reset-password', '/recovery-code'].includes(routeId)) return null;
 	const section = routeId.split('/')[1];
 	if (section === 'admin') return 'Admin';
 	if (section === 'technician') return 'Technician';

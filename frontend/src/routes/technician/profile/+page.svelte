@@ -70,7 +70,9 @@
 		<a href={resolve('/technician/assigned')}>View assigned tickets</a>
 		<a href={resolve('/technician/completed')}>View completed tickets</a>
 	</nav>
-	<button class="btn-text-danger" type="button" onclick={() => logout(notify)}>Log out</button>
+
+<button class="btn-text-danger" type="button" onclick={() => logout(notify)}>Log out</button>
+<a class="btn-text-recovery" href="/recovery-code">Manage recovery code</a>
 </main>
 
 <style>

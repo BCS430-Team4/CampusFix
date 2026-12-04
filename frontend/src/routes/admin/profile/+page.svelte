@@ -172,13 +172,15 @@
 
     <h2 class="section-title">Account management</h2>
 
-    <button
+
+<button
       class="btn-text-danger"
       type="button"
       onclick={() => logout(notify)}
     >
       Log Out
     </button>
+<a class="btn-text-recovery" href="/recovery-code">Manage recovery code</a>
 
   </section>
 

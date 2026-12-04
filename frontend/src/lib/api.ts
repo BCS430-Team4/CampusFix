@@ -470,6 +470,22 @@ export const CampusFixAPI = {
 		requireSuccess(result);
 		return result;
 	},
+	async generateRecoveryCode(currentPassword: string): Promise<string> {
+        const result = await api.generateRecoveryCode({ currentPassword }, options);
+        if (result.status === 400) throw new Error(result.data);
+        requireSuccess(result);
+        return (result.data as api.RecoveryCodeResponse).recoveryCode;
+    },
+    async recoverPassword(email: string, recoveryCode: string, newPassword: string): Promise<string> {
+        const result = await api.recoverPasswordWithCode({ email, recoveryCode, newPassword }, options);
+        if (result.status === 400) {
+            const problem = result.data as { errors?: Record<string, string[]> } | string;
+            if (typeof problem === 'string') throw new Error(problem);
+            if (problem.errors) throw new Error(Object.values(problem.errors).flat().join(' '));
+        }
+        requireSuccess(result);
+        return (result.data as api.RecoveryCodeResponse).recoveryCode;
+    },
 	async logout(): Promise<void> {
 		await data(api.logout(options));
 	}

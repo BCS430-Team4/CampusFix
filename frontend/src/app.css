@@ -86,10 +86,13 @@ input:focus, textarea:focus, select:focus, button:focus-visible, a:focus-visible
   width: 100%; background: var(--bg); color: var(--ink); border: 0.5px solid var(--border); border-radius: var(--radius);
   padding: 10px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
 }
-.btn-text-danger {
-  width: 100%; background: none; color: var(--danger); border: none; padding: 10px;
+.btn-text-danger, .btn-text-recovery {
+  width: 100%; background: none; border: none; padding: 10px;
   font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
 }
+
+.btn-text-danger { color: var(--danger); }
+.btn-text-recovery { display: block; box-sizing: border-box; text-align: center; text-decoration: none; color: var(--green, #004d46); }
 
 .card-cta {
   display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 16px 18px;
@@ -245,7 +248,7 @@ input:focus, textarea:focus, select:focus, button:focus-visible, a:focus-visible
   }
   .student-app .btn-primary,
   .student-app .btn-secondary,
-  .student-app .btn-text-danger { min-height: 44px; font-size: 15px; }
+  .student-app .btn-text-danger, .student-app .btn-text-recovery { min-height: 44px; font-size: 15px; }
   .student-app .chip { min-height: 44px; padding: 10px 14px; font-size: 13px; }
   .student-app .field-label { font-size: 14px; }
   .student-app .location-fields { grid-template-columns: 1fr; }
