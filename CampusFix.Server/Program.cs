@@ -1,3 +1,5 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Text.Json.Serialization;
 using CampusFix.Server;
 using CampusFix.Server.Auth;
@@ -47,6 +49,20 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.RequireAdmin, policy =>
         policy.RequireRole(Roles.Admin));
 
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+    options.ValidationInterval = TimeSpan.Zero);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("recovery", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0
+            }));
+});
+
 var app = builder.Build();
 
 if (!isExportOpenApi)
@@ -75,6 +91,7 @@ if (!isExportOpenApi)
 // Configure the HTTP request pipeline.
 app.UseExceptionHandler();
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -86,6 +103,7 @@ var api = app.MapGroup("/api");
 // Identity endpoints: /api/auth/register, /api/auth/login, /api/auth/refresh, etc.
 var auth = api.MapGroup("/auth").WithTags("Auth");
 auth.MapIdentityApi<ApplicationUser>();
+auth.MapRecoveryEndpoints();
 auth.MapPost("/logout", async (SignInManager<ApplicationUser> signInManager) =>
 {
     await signInManager.SignOutAsync();

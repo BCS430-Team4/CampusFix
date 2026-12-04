@@ -41,3 +41,10 @@ test('public sign-in is available after logout and returns active sessions home'
 	}
 	assert.equal(workspaceRedirect('/request-access', null), null);
 });
+
+test('password recovery is reachable while signed out and from every role', () => {
+    for (const route of ['/reset-password', '/recovery-code']) {
+        for (const role of [null, ...Object.keys(DASHBOARDS)])
+            assert.equal(workspaceRedirect(route, role), null);
+    }
+});

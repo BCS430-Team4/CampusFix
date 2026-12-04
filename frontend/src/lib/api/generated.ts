@@ -207,6 +207,10 @@ export interface ForgotPasswordRequest {
   email: string;
 }
 
+export interface GenerateRecoveryCodeRequest {
+  currentPassword: string;
+}
+
 export type HttpValidationProblemDetailsErrors = {[key: string]: string[]};
 
 export interface HttpValidationProblemDetails {
@@ -404,6 +408,16 @@ export interface LoginRequest {
   twoFactorCode?: string | null;
   /** @nullable */
   twoFactorRecoveryCode?: string | null;
+}
+
+export interface RecoverPasswordRequest {
+  email: string;
+  recoveryCode: string;
+  newPassword: string;
+}
+
+export interface RecoveryCodeResponse {
+  recoveryCode: string;
 }
 
 export interface RefreshRequest {
@@ -1126,6 +1140,100 @@ export const postApiAuthManageInfo = async (infoRequest: InfoRequest, options?: 
 
   const data: postApiAuthManageInfoResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as postApiAuthManageInfoResponse
+}
+
+
+
+export type generateRecoveryCodeResponse200 = {
+  data: RecoveryCodeResponse
+  status: 200
+}
+
+export type generateRecoveryCodeResponse400 = {
+  data: string
+  status: 400
+}
+
+export type generateRecoveryCodeResponseSuccess = (generateRecoveryCodeResponse200) & {
+  headers: Headers;
+};
+export type generateRecoveryCodeResponseError = (generateRecoveryCodeResponse400) & {
+  headers: Headers;
+};
+
+export type generateRecoveryCodeResponse = (generateRecoveryCodeResponseSuccess | generateRecoveryCodeResponseError)
+
+export const getGenerateRecoveryCodeUrl = () => {
+
+
+
+
+  return `/api/auth/recovery-code`
+}
+
+export const generateRecoveryCode = async (generateRecoveryCodeRequest: GenerateRecoveryCodeRequest, options?: RequestInit): Promise<generateRecoveryCodeResponse> => {
+
+  const res = await fetch(getGenerateRecoveryCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(generateRecoveryCodeRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: generateRecoveryCodeResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as generateRecoveryCodeResponse
+}
+
+
+
+export type recoverPasswordWithCodeResponse200 = {
+  data: RecoveryCodeResponse
+  status: 200
+}
+
+export type recoverPasswordWithCodeResponse400 = {
+  data: string
+  status: 400
+}
+
+export type recoverPasswordWithCodeResponseSuccess = (recoverPasswordWithCodeResponse200) & {
+  headers: Headers;
+};
+export type recoverPasswordWithCodeResponseError = (recoverPasswordWithCodeResponse400) & {
+  headers: Headers;
+};
+
+export type recoverPasswordWithCodeResponse = (recoverPasswordWithCodeResponseSuccess | recoverPasswordWithCodeResponseError)
+
+export const getRecoverPasswordWithCodeUrl = () => {
+
+
+
+
+  return `/api/auth/recover-password`
+}
+
+export const recoverPasswordWithCode = async (recoverPasswordRequest: RecoverPasswordRequest, options?: RequestInit): Promise<recoverPasswordWithCodeResponse> => {
+
+  const res = await fetch(getRecoverPasswordWithCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(recoverPasswordRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: recoverPasswordWithCodeResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as recoverPasswordWithCodeResponse
 }
 
 

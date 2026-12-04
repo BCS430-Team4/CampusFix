@@ -3,13 +3,14 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { CampusFixAPI } from '$lib/api';
-  import { nextWorkspace } from '$lib/demo-access';
+  import { savePendingRecoveryCode } from '$lib/recovery-session';
 
   let email = $state('');
   let password = $state('');
   let confirmation = $state('');
   let error = $state('');
   let submitting = $state(false);
+
 
   async function handleSubmit(event: SubmitEvent) {
     event.preventDefault();
@@ -25,10 +26,11 @@
       await CampusFixAPI.register(email.trim(), password);
       registered = true;
       await CampusFixAPI.login(email.trim(), password);
-      const next = nextWorkspace(page.url.searchParams.get('next'), page.url.origin);
-      await goto(next ?? resolve('/'), { replaceState: true, invalidateAll: true });
+      savePendingRecoveryCode(await CampusFixAPI.generateRecoveryCode(password));
+      password = ''; confirmation = '';
+      await goto(resolve('/recovery-code'), { replaceState: true, invalidateAll: true });
     } catch (cause) {
-      error = registered ? 'Your account was created. Please log in to continue.'
+      error = registered ? 'Your account was created. Log in, then open Manage recovery code in your profile to finish recovery setup.'
         : cause instanceof Error ? cause.message : 'Unable to create your account.';
     } finally {
       submitting = false;
