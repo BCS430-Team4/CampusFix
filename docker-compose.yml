@@ -13,12 +13,13 @@ volumes:
   postgres_data:
   minio_data:
   traefik_certs:  # Let's Encrypt ACME storage
+  dataprotection_keys:  # Persistent ASP.NET Core cookie/token encryption keys
 
 services:
 
   # ── Traefik ──────────────────────────────────────────────────────────────────
   traefik:
-    image: traefik:v3
+    image: traefik:v3.6
     container_name: traefik
     restart: unless-stopped
     command:
@@ -82,8 +83,6 @@ services:
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      SILO_ROOT_USER: ${SILO_ROOT_USER}
-      SILO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD}
       MINIO_ROOT_USER: ${SILO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD}
     volumes:
@@ -110,8 +109,7 @@ services:
       # Postgres connection string — matches the Aspire resource name used in code
       ConnectionStrings__campusfix-dev: >-
         Host=postgres;Port=5432;Database=${POSTGRES_DB};
-        Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};
-        Include Error Detail=true
+        Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
 
       # MinIO / S3 endpoint — matches the Aspire minio connection string key
       ConnectionStrings__minio: >-
@@ -124,26 +122,40 @@ services:
       Seed__AdminFirstName: ${ADMIN_FIRST_NAME}
       Seed__AdminLastName: ${ADMIN_LAST_NAME}
 
-      # Data protection key persistence (optional but recommended in prod)
-      # Mount a volume to /app/.keys if you want persistent cookie encryption keys
-      # ASPNETCORE_DataProtection__KeysPath: /app/.keys
+      # Data protection key persistence (keeps auth cookies valid across redeploys)
+      DataProtection__KeysPath: /app/.keys
 
+    volumes:
+      - dataprotection_keys:/app/.keys
     depends_on:
       postgres:
         condition: service_healthy
       silo:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks:
       - proxy
       - internal
     labels:
       - "traefik.enable=true"
 
-      # ── HTTPS router (campusfix.app) ──────────────────────────────────────
+      # ── HTTPS routers (campusfix.app & www.campusfix.app) ─────────────────
       - "traefik.http.routers.campusfix.rule=Host(`campusfix.app`)"
       - "traefik.http.routers.campusfix.entrypoints=websecure"
       - "traefik.http.routers.campusfix.tls=true"
       - "traefik.http.routers.campusfix.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.campusfix.service=campusfix"
+
+      - "traefik.http.routers.campusfix-www.rule=Host(`www.campusfix.app`)"
+      - "traefik.http.routers.campusfix-www.entrypoints=websecure"
+      - "traefik.http.routers.campusfix-www.tls=true"
+      - "traefik.http.routers.campusfix-www.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.campusfix-www.service=campusfix"
 
       # ── Service (internal port) ───────────────────────────────────────────
       - "traefik.http.services.campusfix.loadbalancer.server.port=8080"
