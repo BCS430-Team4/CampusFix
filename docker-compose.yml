@@ -57,9 +57,7 @@ services:
 
   # ── CampusFix Server (ASP.NET Core + static SvelteKit SPA) ───────────────────
   server:
-    build:
-      context: .                            # repo root (needs frontend/ + CampusFix.Server/)
-      dockerfile: CampusFix.Server/Dockerfile
+    image: ghcr.io/bcs430-team4/campusfix-server:${IMAGE_TAG:-latest}
     container_name: campusfix-server
     restart: unless-stopped
     environment:
