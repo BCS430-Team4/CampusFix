@@ -6,55 +6,16 @@
 
 networks:
   proxy:
-    name: campusfix-proxy
-  internal:       # Postgres + MinIO — not exposed to Traefik
+    external: true
+    name: ${TRAEFIK_NETWORK:-internal}
+  campusfix-backend:  # Postgres + Silo — not exposed to Traefik
 
 volumes:
   postgres_data:
   minio_data:
-  traefik_certs:  # Let's Encrypt ACME storage
+  dataprotection_keys:  # Persistent ASP.NET Core cookie/token encryption keys
 
 services:
-
-  # ── Traefik ──────────────────────────────────────────────────────────────────
-  traefik:
-    image: traefik:v3
-    container_name: traefik
-    restart: unless-stopped
-    command:
-      # API / dashboard (disable in prod or protect with BasicAuth)
-      - --api.dashboard=false
-
-      # Docker provider
-      - --providers.docker=true
-      - --providers.docker.exposedbydefault=false
-      - --providers.docker.network=campusfix-proxy
-
-      # Entrypoints
-      - --entrypoints.web.address=:80
-      - --entrypoints.websecure.address=:443
-
-      # HTTP → HTTPS global redirect
-      - --entrypoints.web.http.redirections.entrypoint.to=websecure
-      - --entrypoints.web.http.redirections.entrypoint.scheme=https
-
-      # Let's Encrypt (ACME via HTTP-01)
-      - --certificatesresolvers.letsencrypt.acme.httpchallenge=true
-      - --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web
-      - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL}
-      - --certificatesresolvers.letsencrypt.acme.storage=/certs/acme.json
-
-      # Logging
-      - --log.level=WARN
-      - --accesslog=true
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - traefik_certs:/certs
-    networks:
-      - proxy
 
   # ── PostgreSQL ────────────────────────────────────────────────────────────────
   postgres:
@@ -68,7 +29,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
-      - internal
+      - campusfix-backend
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
@@ -82,14 +43,12 @@ services:
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      SILO_ROOT_USER: ${SILO_ROOT_USER}
-      SILO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD}
       MINIO_ROOT_USER: ${SILO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD}
     volumes:
       - minio_data:/data
     networks:
-      - internal
+      - campusfix-backend
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/ready"]
       interval: 30s
@@ -98,9 +57,7 @@ services:
 
   # ── CampusFix Server (ASP.NET Core + static SvelteKit SPA) ───────────────────
   server:
-    build:
-      context: .                            # repo root (needs frontend/ + CampusFix.Server/)
-      dockerfile: CampusFix.Server/Dockerfile
+    image: ghcr.io/bcs430-team4/campusfix-server:${IMAGE_TAG:-latest}
     container_name: campusfix-server
     restart: unless-stopped
     environment:
@@ -110,8 +67,7 @@ services:
       # Postgres connection string — matches the Aspire resource name used in code
       ConnectionStrings__campusfix-dev: >-
         Host=postgres;Port=5432;Database=${POSTGRES_DB};
-        Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};
-        Include Error Detail=true
+        Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
 
       # MinIO / S3 endpoint — matches the Aspire minio connection string key
       ConnectionStrings__minio: >-
@@ -124,26 +80,68 @@ services:
       Seed__AdminFirstName: ${ADMIN_FIRST_NAME}
       Seed__AdminLastName: ${ADMIN_LAST_NAME}
 
-      # Data protection key persistence (optional but recommended in prod)
-      # Mount a volume to /app/.keys if you want persistent cookie encryption keys
-      # ASPNETCORE_DataProtection__KeysPath: /app/.keys
+      # Data protection key persistence (keeps auth cookies valid across redeploys)
+      DataProtection__KeysPath: /app/.keys
 
+      # OpenTelemetry → Aspire Dashboard (OTLP gRPC over internal network)
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
+      OTEL_SERVICE_NAME: campusfix-server
+
+    volumes:
+      - dataprotection_keys:/app/.keys
     depends_on:
       postgres:
         condition: service_healthy
       silo:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks:
       - proxy
-      - internal
+      - campusfix-backend
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-internal}"
 
-      # ── HTTPS router (campusfix.app) ──────────────────────────────────────
+      # ── HTTPS routers (campusfix.app & www.campusfix.app) ─────────────────
       - "traefik.http.routers.campusfix.rule=Host(`campusfix.app`)"
-      - "traefik.http.routers.campusfix.entrypoints=websecure"
+      - "traefik.http.routers.campusfix.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
       - "traefik.http.routers.campusfix.tls=true"
-      - "traefik.http.routers.campusfix.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.campusfix.tls.certresolver=${TRAEFIK_CERTRESOLVER:-cloudflare}"
+      - "traefik.http.routers.campusfix.service=campusfix"
+
+      - "traefik.http.routers.campusfix-www.rule=Host(`www.campusfix.app`)"
+      - "traefik.http.routers.campusfix-www.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.campusfix-www.tls=true"
+      - "traefik.http.routers.campusfix-www.tls.certresolver=${TRAEFIK_CERTRESOLVER:-cloudflare}"
+      - "traefik.http.routers.campusfix-www.service=campusfix"
 
       # ── Service (internal port) ───────────────────────────────────────────
       - "traefik.http.services.campusfix.loadbalancer.server.port=8080"
+
+  # ── Aspire Dashboard (logs, traces, metrics via OTLP) ────────────────────────
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6
+    container_name: campusfix-aspire
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      Dashboard__Frontend__BrowserToken: ${ASPIRE_DASHBOARD_TOKEN:-}
+    ports:
+      - "127.0.0.1:18888:18888"
+    networks:
+      - proxy
+      - campusfix-backend
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-internal}"
+      - "traefik.http.routers.campusfix-aspire.rule=Host(`aspire.campusfix.app`)"
+      - "traefik.http.routers.campusfix-aspire.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.campusfix-aspire.tls=true"
+      - "traefik.http.routers.campusfix-aspire.tls.certresolver=${TRAEFIK_CERTRESOLVER:-cloudflare}"
+      - "traefik.http.routers.campusfix-aspire.service=campusfix-aspire"
+      - "traefik.http.services.campusfix-aspire.loadbalancer.server.port=18888"
