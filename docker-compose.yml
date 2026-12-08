@@ -59,14 +59,6 @@ services:
       - "traefik.enable=true"
       - "traefik.docker.network=${TRAEFIK_NETWORK:-internal}"
 
-      # ── S3 API (s3.campusfix.app → 9000) ──────────────────────────────────
-      - "traefik.http.routers.campusfix-s3.rule=Host(`s3.campusfix.app`)"
-      - "traefik.http.routers.campusfix-s3.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
-      - "traefik.http.routers.campusfix-s3.tls=true"
-      - "traefik.http.routers.campusfix-s3.tls.certresolver=${TRAEFIK_CERTRESOLVER:-cloudflare}"
-      - "traefik.http.routers.campusfix-s3.service=campusfix-s3"
-      - "traefik.http.services.campusfix-s3.loadbalancer.server.port=9000"
-
       # ── Silo Web Console (silo.campusfix.app → 9001) ──────────────────────
       - "traefik.http.routers.campusfix-silo.rule=Host(`silo.campusfix.app`)"
       - "traefik.http.routers.campusfix-silo.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
