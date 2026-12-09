@@ -48,12 +48,24 @@ services:
     volumes:
       - minio_data:/data
     networks:
+      - proxy
       - campusfix-backend
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/ready"]
       interval: 30s
       retries: 3
       start_period: 20s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-internal}"
+
+      # ── Silo Web Console (silo.campusfix.app → 9001) ──────────────────────
+      - "traefik.http.routers.campusfix-silo.rule=Host(`silo.campusfix.app`)"
+      - "traefik.http.routers.campusfix-silo.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.campusfix-silo.tls=true"
+      - "traefik.http.routers.campusfix-silo.tls.certresolver=${TRAEFIK_CERTRESOLVER:-cloudflare}"
+      - "traefik.http.routers.campusfix-silo.service=campusfix-silo"
+      - "traefik.http.services.campusfix-silo.loadbalancer.server.port=9001"
 
   # ── CampusFix Server (ASP.NET Core + static SvelteKit SPA) ───────────────────
   server:
@@ -83,8 +95,8 @@ services:
       # Data protection key persistence (keeps auth cookies valid across redeploys)
       DataProtection__KeysPath: /app/.keys
 
-      # OpenTelemetry → Aspire Dashboard (OTLP gRPC over internal network)
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
+      # OpenTelemetry → Grafana LGTM (OTLP gRPC over internal network)
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4317
       OTEL_SERVICE_NAME: campusfix-server
 
     volumes:
@@ -107,41 +119,46 @@ services:
       - "traefik.enable=true"
       - "traefik.docker.network=${TRAEFIK_NETWORK:-internal}"
 
-      # ── HTTPS routers (campusfix.app & www.campusfix.app) ─────────────────
+      # ── HTTPS routers (campusfix.app & www → root redirect) ────────────────
       - "traefik.http.routers.campusfix.rule=Host(`campusfix.app`)"
       - "traefik.http.routers.campusfix.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
       - "traefik.http.routers.campusfix.tls=true"
       - "traefik.http.routers.campusfix.tls.certresolver=${TRAEFIK_CERTRESOLVER:-cloudflare}"
       - "traefik.http.routers.campusfix.service=campusfix"
 
+      - "traefik.http.middlewares.campusfix-www-redirect.redirectregex.regex=^https?://www\\.campusfix\\.app/(.*)"
+      - "traefik.http.middlewares.campusfix-www-redirect.redirectregex.replacement=https://campusfix.app/$${1}"
+      - "traefik.http.middlewares.campusfix-www-redirect.redirectregex.permanent=true"
+
       - "traefik.http.routers.campusfix-www.rule=Host(`www.campusfix.app`)"
       - "traefik.http.routers.campusfix-www.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
       - "traefik.http.routers.campusfix-www.tls=true"
       - "traefik.http.routers.campusfix-www.tls.certresolver=${TRAEFIK_CERTRESOLVER:-cloudflare}"
+      - "traefik.http.routers.campusfix-www.middlewares=campusfix-www-redirect"
       - "traefik.http.routers.campusfix-www.service=campusfix"
 
       # ── Service (internal port) ───────────────────────────────────────────
       - "traefik.http.services.campusfix.loadbalancer.server.port=8080"
 
-  # ── Aspire Dashboard (logs, traces, metrics via OTLP) ────────────────────────
-  aspire-dashboard:
-    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6
-    container_name: campusfix-aspire
+  # ── Grafana LGTM (logs, traces, metrics via OTLP — ephemeral) ────────────────
+  otel-lgtm:
+    image: grafana/otel-lgtm:latest
+    container_name: campusfix-grafana
     restart: unless-stopped
     environment:
-      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
-      Dashboard__Frontend__BrowserToken: ${ASPIRE_DASHBOARD_TOKEN:-}
-    ports:
-      - "127.0.0.1:18888:18888"
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SERVER_ROOT_URL: https://grafana.campusfix.app
+      GF_USERS_ALLOW_SIGN_UP: "false"
     networks:
       - proxy
       - campusfix-backend
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=${TRAEFIK_NETWORK:-internal}"
-      - "traefik.http.routers.campusfix-aspire.rule=Host(`aspire.campusfix.app`)"
-      - "traefik.http.routers.campusfix-aspire.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
-      - "traefik.http.routers.campusfix-aspire.tls=true"
-      - "traefik.http.routers.campusfix-aspire.tls.certresolver=${TRAEFIK_CERTRESOLVER:-cloudflare}"
-      - "traefik.http.routers.campusfix-aspire.service=campusfix-aspire"
-      - "traefik.http.services.campusfix-aspire.loadbalancer.server.port=18888"
+      - "traefik.http.routers.campusfix-grafana.rule=Host(`grafana.campusfix.app`)"
+      - "traefik.http.routers.campusfix-grafana.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.campusfix-grafana.tls=true"
+      - "traefik.http.routers.campusfix-grafana.tls.certresolver=${TRAEFIK_CERTRESOLVER:-cloudflare}"
+      - "traefik.http.routers.campusfix-grafana.service=campusfix-grafana"
+      - "traefik.http.services.campusfix-grafana.loadbalancer.server.port=3000"
