@@ -9,7 +9,7 @@ export const CATEGORIES = [
   { label: 'Other', icon: 'more' }
 ];
 
-export const BUILDINGS = ['Lupton Hall', 'Nold Hall', 'Roosevelt Hall', 'Gleeson Hall', 'Colleran Hall'];
+export const BUILDINGS = ['Lupton Hall', 'Nold Hall', 'Roosevelt Hall', 'Gleeson Hall', 'Colleran Hall', 'Whitman Hall'];
 
 export const STATUS_COLOR = {
   'Open': ['var(--warning)', 'var(--warning-bg)'],
