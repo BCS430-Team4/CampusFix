@@ -33,8 +33,9 @@
   --success-bg: #123227; --danger-bg: #3A1E1E;
 }
 * { box-sizing: border-box; }
+html, body { background: var(--bg); }
 body {
-  margin: 0; background: var(--bg-alt); color: var(--ink);
+  margin: 0; color: var(--ink);
   font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
