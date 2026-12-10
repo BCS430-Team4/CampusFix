@@ -4,7 +4,7 @@ export const CAMPUS_BUILDINGS = [
   { name: 'Nold Hall', position: [40.748869, -73.431546], osmWay: 470067576 },
   { name: 'Roosevelt Hall', position: [40.750543, -73.429712], osmWay: 470065741 },
   { name: 'Gleeson Hall', position: [40.753014, -73.428614], osmWay: 470064987 },
-  { name: 'Whitman Hall', position: [40.752400, -73.429800] }
+  { name: 'Whitman Hall', position: [40.752400, -73.429800], osmWay: 49332853 }
 ];
 
 /** @type {[[number, number], [number, number]]} */
